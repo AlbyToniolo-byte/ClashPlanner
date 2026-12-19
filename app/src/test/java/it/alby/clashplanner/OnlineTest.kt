@@ -75,6 +75,17 @@ class OnlineTest {
         }
     }
 
+    @Test fun `livelli dal nome inglese all'identificatore posseduto`() {
+        val ids = apiIds(java.io.File("src/main/assets/api_names.json").readText())
+        val p = JSONObject("""{"heroes":[{"name":"Barbarian King","level":111,"village":"home"}],"heroEquipment":[{"name":"Giant Gauntlet","level":9,"village":"home"}],
+            "troops":[{"name":"Meteor Golem","level":3,"village":"home"},{"name":"Baby Dragon","level":20,"village":"builderBase"},{"name":"Novità","level":2,"village":"home"}]}""")
+        val king = ids["Barbarian King"]!!.single()
+        val gauntlet = ids["Giant Gauntlet"]!!.single()
+        val dragon = ids["Baby Dragon"]!!.single()
+        assertEquals(mapOf(king to 111, gauntlet to 9, 4000177 to 3), parseLevels(p, ids, setOf(king, gauntlet, dragon, 4000177)))
+        assertEquals(mapOf(king to 111), parseLevels(p, ids, setOf(king, 4000167, 4000177))) // ambiguo: ignorato
+    }
+
     @Test fun `posizione e attacchi classificati`() {
         val s = fetch("/players/%23ME" to player(inGroup), "/leaguegroup/%23G1/1796014800?playerTag=%23ME" to group)
         assertEquals(Ranked(105000033, 700, 12, 3), s.ranked)

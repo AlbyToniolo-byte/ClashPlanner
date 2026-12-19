@@ -42,6 +42,22 @@ class PlannerTest {
         assertEquals(village.timers.single { it.id == 1000106 }.endsAt, jobs.single { it.id == 1000106 }.start)
     }
 
+    @Test fun `un lavoro finito in anticipo libera il laboratorio senza contare due volte il livello`() {
+        val lab = village.timers.single { it.slot == Slot.LAB }
+        val updated = village.withLevels(mapOf(lab.id to ApiLevel(lab.level + 1, now)))
+        assertEquals(now, updated.timers.single { it.slot == Slot.LAB }.endsAt)
+        val jobs = plan(updated, data, PlanSettings(), now, zone)
+        assertEquals(now, jobs.first { it.slot == Slot.LAB }.start)
+        assertEquals(plan().count { it.slot == Slot.LAB }, jobs.count { it.slot == Slot.LAB })
+        assertTrue(jobs.none { it.id == lab.id && it.level <= lab.level + 1 })
+    }
+
+    @Test fun `l'API non abbassa livelli e non sposta timer in corso`() {
+        val lab = village.timers.single { it.slot == Slot.LAB }
+        assertEquals(village, village.withLevels(mapOf(lab.id to ApiLevel(lab.level, now))))
+        assertEquals(village, village.withLevels(mapOf(lab.id to ApiLevel(1, now))))
+    }
+
     @Test fun `l'apprendista segue un lavoro alla volta`() {
         val helped = plan().filter { it.slot == Slot.BUILDER && it.helped }.sortedBy { it.start }
         assertTrue(helped.size > 5)

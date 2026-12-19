@@ -4,6 +4,8 @@ App Android personale: importa l'esportazione del villaggio di Clash of Clans, m
 - Nel gioco: Impostazioni → Altre impostazioni → Esportazione dati → Copia.
 - Poi riquadro rapido «Importa villaggio», oppure apri l'app.
 - Widget 4x2: costruttori liberi, prossime scadenze e mossa successiva.
+- Importazione automatica facoltativa: all'uscita dal gioco legge l'esportazione appena copiata. Non tocca e non legge nulla dentro il gioco.
+- Con la chiave API aggiorna da sola i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti.
 - Compilazione: `bash build.sh` (Git Bash). Dati di gioco: `node tools/gamedata.mjs`.
 
 Il villaggio importato resta sul telefono. Guerra e trofei sono facoltativi: con una tua chiave API, l'app invia chiave e tag di giocatore e clan al [proxy RoyaleAPI](https://docs.royaleapi.com/proxy.html), che li inoltra all'API ufficiale. Senza chiave non si collega a Internet.

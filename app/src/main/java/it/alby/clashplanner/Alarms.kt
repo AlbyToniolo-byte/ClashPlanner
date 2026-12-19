@@ -75,5 +75,6 @@ class AlarmReceiver : BroadcastReceiver() {
         Alarms.notifyFinished(context)
         Alarms.schedule(context)
         Widget.update(context)
+        ExitWatcher.sync(context)
     }
 }

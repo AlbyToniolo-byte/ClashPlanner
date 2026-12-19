@@ -1,7 +1,10 @@
 package it.alby.clashplanner
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -32,6 +35,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private lateinit var store: Store
     private var village by mutableStateOf<Village?>(null)
+    private var resumes by mutableIntStateOf(0)
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,7 +47,14 @@ class MainActivity : ComponentActivity() {
         val names = Names(this)
         val data = GameData.load(this)
         val plans = PlanStore(this)
-        setContent { App(village, names, data, plans) { importClipboard(silent = false) } }
+        setContent { App(village, names, data, plans, resumes, { village = store.load() }) { importClipboard(silent = false) } }
+    }
+
+    // I permessi si concedono nelle Impostazioni: al ritorno vanno ricontrollati.
+    override fun onResume() {
+        super.onResume()
+        ExitWatcher.sync(this)
+        resumes++
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -75,7 +86,7 @@ fun clock(seconds: Long) = WHEN.format(Instant.ofEpochSecond(seconds).atZone(Zon
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun App(village: Village?, names: Names, data: GameData, plans: PlanStore, onImport: () -> Unit) {
+private fun App(village: Village?, names: Names, data: GameData, plans: PlanStore, resumes: Int, onLevels: () -> Unit, onImport: () -> Unit) {
     val context = LocalContext.current
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
         var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -99,9 +110,9 @@ private fun App(village: Village?, names: Names, data: GameData, plans: PlanStor
                         }
                     }
                     when (tab) {
-                        0 -> Running(village, names)
+                        0 -> Running(village, names, resumes)
                         1 -> PlanTab(village, names, data, settings, change)
-                        2 -> OnlineTab()
+                        2 -> OnlineTab(onLevels)
                         else -> Levels(village, names)
                     }
                 }
@@ -111,7 +122,7 @@ private fun App(village: Village?, names: Names, data: GameData, plans: PlanStor
 }
 
 @Composable
-private fun Running(village: Village, names: Names) {
+private fun Running(village: Village, names: Names, resumes: Int) {
     val now by produceState(now()) {
         while (true) {
             delay(10_000)
@@ -141,6 +152,30 @@ private fun Running(village: Village, names: Names) {
         if (village.timers.any { it.endsAt <= now && it.slot != Slot.HELPER }) wide {
             Text("Qualcosa è finito: avvia i nuovi lavori nel gioco ed esporta di nuovo.", Modifier.padding(16.dp))
         }
+        wide { AutoImport(resumes) }
+    }
+}
+
+@Composable
+private fun AutoImport(resumes: Int) {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(ExitWatcher.enabled(context)) }
+    val seeApps = remember(resumes) { ExitWatcher.canSeeApps(context) }
+    val open = remember(resumes) { ExitWatcher.canOpen(context) }
+    Column {
+        Header("Importazione automatica")
+        ListItem(
+            headlineContent = { Text("Importa quando esco dal gioco") },
+            supportingContent = { Text("Nel gioco tocca Copia in Esportazione dati: al resto pensa l'app. Legge solo ciò che copi mentre giochi.") },
+            trailingContent = { Switch(on, { on = it; ExitWatcher.enable(context, it) }) },
+        )
+        if (on && !seeApps) TextButton({ context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }, Modifier.padding(horizontal = 8.dp)) {
+            Text("Manca: accesso ai dati di utilizzo")
+        }
+        if (on && !open) TextButton(
+            { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) },
+            Modifier.padding(horizontal = 8.dp),
+        ) { Text("Manca: mostra sopra altre app") }
     }
 }
 

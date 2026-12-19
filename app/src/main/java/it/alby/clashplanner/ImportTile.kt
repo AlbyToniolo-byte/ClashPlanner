@@ -45,18 +45,36 @@ class ImportActivity : Activity() {
 
     // Mentre la tendina si chiude Android può negare ancora gli appunti: riprova per un secondo e mezzo.
     private fun attempt(left: Int) {
-        val result = runCatching { Store(this).importClipboard() }
-        if (result.getOrNull() == ImportResult.UNREADABLE && left > 0) {
+        val store = Store(this)
+        val since = intent.getLongExtra(SINCE, 0)
+        val copied = store.clipTime()
+        if (copied == null && left > 0) {
             handler.postDelayed({ attempt(left - 1) }, 150)
             return
         }
+        // Aperta da sola: legge solo ciò che è stato copiato durante il gioco, mai il resto degli appunti.
+        if (since > 0 && (copied == null || copied < since || !store.hasNewClip())) return finish()
+        val result = runCatching { store.importClipboard() }
+        if (since > 0 && result.getOrNull() in SILENT) return finish()
         val message = result.fold({ it.message }, { "Importazione non riuscita: ${it.message}" })
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        finish()
+    }
+
+    // Se qualcosa la copre prima che abbia finito non deve restare aperta in attesa.
+    override fun onStop() {
+        super.onStop()
         finish()
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+
+    companion object {
+        /** Inizio della visita al gioco, in millisecondi: presente solo quando la apre [ExitWatcher]. */
+        const val SINCE = "since"
+        private val SILENT = setOf(ImportResult.OLD, ImportResult.UNREADABLE, ImportResult.IMAGE, ImportResult.NOT_AN_EXPORT)
     }
 }

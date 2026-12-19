@@ -20,6 +20,7 @@ class Store(private val context: Context) {
     private val prefs = context.getSharedPreferences("state", Context.MODE_PRIVATE)
 
     fun load(): Village? = runCatching { parseVillage(file.readFully().decodeToString()) }.getOrNull()
+        ?.let { it.withLevels(OnlineStore(context).levels(it.tag)) }
 
     var notifiedUntil: Long
         get() = prefs.getLong("notifiedUntil", 0)
@@ -35,10 +36,10 @@ class Store(private val context: Context) {
     }
 
     /** Guarda solo la data della copia: leggere il contenuto a ogni apertura mostrerebbe ogni volta l'avviso di sistema. */
-    fun hasNewClip(): Boolean {
-        val stamp = context.getSystemService(ClipboardManager::class.java).primaryClipDescription?.timestamp ?: return false
-        return stamp != prefs.getLong("clip", 0)
-    }
+    fun hasNewClip() = clipTime().let { it != null && it != prefs.getLong("clip", 0) }
+
+    /** Quando è stata fatta l'ultima copia, in millisecondi; null se Android non lo lascia vedere. */
+    fun clipTime(): Long? = context.getSystemService(ClipboardManager::class.java).primaryClipDescription?.timestamp
 
     private fun import(text: String): ImportResult {
         val new = parseVillage(text) ?: return if ("\"timestamp\"" in text && "#" in text) ImportResult.INCOMPLETE else ImportResult.NOT_AN_EXPORT

@@ -37,7 +37,7 @@ fun warLine(war: War, now: Long): String = when {
 }
 
 @Composable
-fun OnlineTab() {
+fun OnlineTab(onLevels: () -> Unit) {
     val context = LocalContext.current
     val store = remember { OnlineStore(context) }
     val leagues = remember { Leagues(context) }
@@ -53,6 +53,7 @@ fun OnlineTab() {
         state = store.load()
         error = store.error
         loading = false
+        onLevels()
     }
     // All'apertura aggiorna da sola, ma non a ogni cambio di scheda.
     LaunchedEffect(connected) { if (connected && now() - (state?.fetchedAt ?: 0) > 120) refresh() }
@@ -91,7 +92,7 @@ fun OnlineTab() {
                     }
                 }
             }
-            Text("Aggiornato ${clock(s.fetchedAt)}", style = MaterialTheme.typography.bodySmall)
+            Text("Aggiornato ${clock(s.fetchedAt)}, con i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti", style = MaterialTheme.typography.bodySmall)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ scope.launch { refresh() } }, enabled = !loading) { Text(if (loading) "Aggiorno…" else "Aggiorna") }

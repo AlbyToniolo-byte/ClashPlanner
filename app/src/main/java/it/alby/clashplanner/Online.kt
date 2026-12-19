@@ -24,7 +24,7 @@ data class War(
 /** [attacks] e [rank] sono null quando questa settimana non sei in un gruppo classificato. */
 data class Ranked(val leagueId: Int, val trophies: Int, val attacks: Int?, val rank: Int?)
 
-data class OnlineState(val ranked: Ranked, val war: War?, val warPrivate: Boolean, val fetchedAt: Long)
+data class OnlineState(val ranked: Ranked, val war: War?, val warPrivate: Boolean, val fetchedAt: Long, val levels: Map<Int, Int> = emptyMap())
 
 class ApiException(val code: Int, val reason: String) : IOException("$code $reason")
 
@@ -65,8 +65,18 @@ fun parseRanked(player: JSONObject, group: JSONObject?): Ranked {
     )
 }
 
+/**
+ * Livelli del villaggio principale. [ids] associa i nomi inglesi dell'API agli identificatori dell'esportazione;
+ * se un nome ne ha più d'uno vale quello posseduto, e nel dubbio si ignora.
+ */
+fun parseLevels(player: JSONObject, ids: Map<String, List<Int>>, owned: Set<Int>): Map<Int, Int> =
+    listOf("troops", "heroes", "spells", "heroEquipment").flatMap { player.optJSONArray(it).objects() }
+        .filter { it.optString("village") == "home" }
+        .mapNotNull { o -> ids[o.optString("name")].orEmpty().filter { it in owned }.singleOrNull()?.let { it to o.optInt("level") } }
+        .toMap()
+
 /** [get] riceve un percorso come "/players/%23TAG": separato dalla rete per poterlo provare. */
-fun fetchOnline(tag: String, now: Long, get: (String) -> JSONObject): OnlineState {
+fun fetchOnline(tag: String, now: Long, levels: (JSONObject) -> Map<Int, Int> = { emptyMap() }, get: (String) -> JSONObject): OnlineState {
     fun enc(t: String) = t.replace("#", "%23")
     fun optional(path: String) = try { get(path) } catch (e: ApiException) { if (e.code == 404) null else throw e }
     val player = get("/players/${enc(tag)}")
@@ -86,7 +96,7 @@ fun fetchOnline(tag: String, now: Long, get: (String) -> JSONObject): OnlineStat
         war = unlessPrivate { optional("/clans/${enc(clan)}/currentwar")?.let { parseWar(it, clan, tag, league = false) } }
             ?: unlessPrivate { leagueWar(clan, tag, ::enc, ::optional) }
     }
-    return OnlineState(parseRanked(player, group), war, private && war == null, now)
+    return OnlineState(parseRanked(player, group), war, private && war == null, now, levels(player))
 }
 
 /** Nella lega il turno in corso è il penultimo estratto e l'ultimo è in preparazione: bastano quei due. */
@@ -119,7 +129,27 @@ class OnlineStore(context: Context) {
         OnlineState(Ranked(o.getInt("leagueId"), o.getInt("trophies"), o.int("attacks"), o.int("rank")), war, o.getBoolean("private"), o.getLong("at"))
     }.getOrNull()
 
-    fun save(s: OnlineState) {
+    /** Livelli visti dall'API, solo se riguardano il giocatore [tag]. */
+    fun levels(tag: String): Map<Int, ApiLevel> = runCatching {
+        val o = JSONObject(prefs.getString("levels", null) ?: return emptyMap())
+        if (o.getString("tag") != tag) return emptyMap()
+        val items = o.getJSONObject("items")
+        items.keys().asSequence().associate { id -> id.toInt() to items.getJSONArray(id).let { ApiLevel(it.getInt(0), it.getLong(1)) } }
+    }.getOrDefault(emptyMap())
+
+    private fun saveLevels(tag: String, s: OnlineState) {
+        val before = levels(tag)
+        val items = JSONObject()
+        for ((id, level) in s.levels) {
+            // La data resta quella della prima lettura, altrimenti ogni aggiornamento ripeterebbe l'avviso di fine lavoro.
+            val since = before[id]?.takeIf { it.level == level }?.since ?: s.fetchedAt
+            items.put("$id", JSONArray().put(level).put(since))
+        }
+        prefs.edit().putString("levels", JSONObject().put("tag", tag).put("items", items).toString()).apply()
+    }
+
+    fun save(tag: String, s: OnlineState) {
+        saveLevels(tag, s)
         // put con null elimina il campo: al ricaricamento torna null.
         val war = s.war?.let {
             JSONObject().put("league", it.league).put("state", it.state).put("opponent", it.opponent).put("stars", it.stars)
@@ -129,6 +159,10 @@ class OnlineStore(context: Context) {
             .put("rank", s.ranked.rank).put("war", war).put("private", s.warPrivate).put("at", s.fetchedAt)
         prefs.edit().putString("state", json.toString()).putString("error", "").apply()
     }
+}
+
+fun apiIds(json: String): Map<String, List<Int>> = JSONObject(json).let { o ->
+    o.keys().asSequence().associateWith { name -> o.getJSONArray(name).let { a -> (0 until a.length()).map { a.getInt(it) } } }
 }
 
 /** Quando avvisare che restano attacchi; null se non serve. */
@@ -144,11 +178,13 @@ object Online {
     fun refresh(context: Context) {
         val store = OnlineStore(context)
         val key = store.key
-        val tag = Store(context).load()?.tag ?: return
+        val village = Store(context).load() ?: return
         if (key.isEmpty()) return
         try {
-            val state = fetchOnline(tag, now()) { get(it, key) }
-            if (store.key == key) store.save(state) // la chiave può essere stata rimossa nel frattempo
+            val ids = apiIds(context.assets.open("api_names.json").bufferedReader().use { it.readText() })
+            val owned = village.sections.values.flatten().mapTo(mutableSetOf()) { it.id }
+            val state = fetchOnline(village.tag, now(), { parseLevels(it, ids, owned) }) { get(it, key) }
+            if (store.key == key) store.save(village.tag, state) // la chiave può essere stata rimossa nel frattempo
         } catch (e: ApiException) {
             store.setError(explain(e))
         } catch (e: Exception) {

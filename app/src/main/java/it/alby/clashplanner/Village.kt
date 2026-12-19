@@ -90,6 +90,18 @@ private fun collectTimers(array: JSONArray, slot: Slot, at: Long, out: MutableLi
 
 private fun JSONArray.objects() = (0 until length()).mapNotNull { optJSONObject(it) }
 
+/** [since] è la prima lettura dell'API che riportava questo livello. */
+data class ApiLevel(val level: Int, val since: Long)
+
+/**
+ * Alza i livelli a quelli visti dall'API, mai il contrario: un'esportazione può essere più recente dell'ultima lettura.
+ * Se un lavoro risulta finito prima del previsto, per esempio con un libro, il suo timer termina quando l'API l'ha mostrato.
+ */
+fun Village.withLevels(api: Map<Int, ApiLevel>) = if (api.isEmpty()) this else copy(
+    sections = sections.mapValues { (_, items) -> items.map { i -> api[i.id]?.takeIf { it.level > i.level }?.let { i.copy(level = it.level) } ?: i } },
+    timers = timers.map { t -> api[t.id]?.takeIf { it.level > t.level }?.let { t.copy(endsAt = minOf(t.endsAt, it.since)) } ?: t }.sortedBy { it.endsAt },
+)
+
 /** Timer scaduti dopo l'ultimo avviso: così un riavvio o un allarme in ritardo non ne perde né ripete nessuno. */
 fun Village.finishedBetween(after: Long, now: Long) = timers.filter { it.endsAt in (after + 1)..now }
 

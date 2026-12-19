@@ -1,0 +1,546 @@
+{
+ "Barbarian": [
+  4000000
+ ],
+ "Archer": [
+  4000001
+ ],
+ "Goblin": [
+  4000002
+ ],
+ "Giant": [
+  4000003
+ ],
+ "Wall Breaker": [
+  4000004
+ ],
+ "Balloon": [
+  4000005
+ ],
+ "Wizard": [
+  4000006
+ ],
+ "Healer": [
+  4000007
+ ],
+ "Dragon": [
+  4000008
+ ],
+ "P.E.K.K.A": [
+  4000009
+ ],
+ "Minion": [
+  4000010
+ ],
+ "Hog Rider": [
+  4000011
+ ],
+ "Valkyrie": [
+  4000012
+ ],
+ "Golem": [
+  4000013
+ ],
+ "Witch": [
+  4000015
+ ],
+ "Lava Hound": [
+  4000017
+ ],
+ "Bowler": [
+  4000022
+ ],
+ "Baby Dragon": [
+  4000023
+ ],
+ "Miner": [
+  4000024
+ ],
+ "Super Barbarian": [
+  4000026
+ ],
+ "Super Archer": [
+  4000027
+ ],
+ "Super Wall Breaker": [
+  4000028
+ ],
+ "Super Giant": [
+  4000029
+ ],
+ "Ice Wizard": [
+  4000030
+ ],
+ "Battle Ram": [
+  4000045
+ ],
+ "Royal Ghost": [
+  4000047
+ ],
+ "Pumpkin Barbarian": [
+  4000048
+ ],
+ "Giant Skeleton": [
+  4000050
+ ],
+ "Wall Wrecker": [
+  4000051
+ ],
+ "Battle Blimp": [
+  4000052
+ ],
+ "Yeti": [
+  4000053
+ ],
+ "Sneaky Goblin": [
+  4000055
+ ],
+ "Super Miner": [
+  4000056
+ ],
+ "Rocket Balloon": [
+  4000057
+ ],
+ "Ice Golem": [
+  4000058
+ ],
+ "Electro Dragon": [
+  4000059
+ ],
+ "Skeleton Barrel": [
+  4000061
+ ],
+ "Stone Slammer": [
+  4000062
+ ],
+ "Inferno Dragon": [
+  4000063
+ ],
+ "Super Valkyrie": [
+  4000064
+ ],
+ "Dragon Rider": [
+  4000065
+ ],
+ "Super Witch": [
+  4000066
+ ],
+ "M.E.C.H.A": [
+  4000067
+ ],
+ "Party Wizard": [
+  4000072
+ ],
+ "Siege Barracks": [
+  4000075
+ ],
+ "Ice Hound": [
+  4000076
+ ],
+ "Super Bowler": [
+  4000080
+ ],
+ "Super Dragon": [
+  4000081
+ ],
+ "Headhunter": [
+  4000082
+ ],
+ "Super Wizard": [
+  4000083
+ ],
+ "Super Minion": [
+  4000084
+ ],
+ "Log Launcher": [
+  4000087
+ ],
+ "Flame Flinger": [
+  4000091
+ ],
+ "Battle Drill": [
+  4000092
+ ],
+ "Ram Rider": [
+  4000094
+ ],
+ "Electro Titan": [
+  4000095
+ ],
+ "Apprentice Warden": [
+  4000097
+ ],
+ "Super Hog Rider": [
+  4000098
+ ],
+ "Barcher": [
+  4000101
+ ],
+ "Witch Golem": [
+  4000102
+ ],
+ "Hog Wizard": [
+  4000103
+ ],
+ "Lavaloon": [
+  4000104
+ ],
+ "Ruin Witch": [
+  4000109
+ ],
+ "Root Rider": [
+  4000110
+ ],
+ "C.O.O.K.I.E": [
+  4000118
+ ],
+ "Firecracker": [
+  4000119
+ ],
+ "Azure Dragon": [
+  4000120
+ ],
+ "Barbarian Kicker": [
+  4000121
+ ],
+ "Giant Thrower": [
+  4000122
+ ],
+ "Druid": [
+  4000123
+ ],
+ "Broom Witch": [
+  4000125
+ ],
+ "Ice Minion": [
+  4000130
+ ],
+ "Thrower": [
+  4000132
+ ],
+ "Troop Launcher": [
+  4000135
+ ],
+ "Debt Collector": [
+  4000136
+ ],
+ "Snake Barrel": [
+  4000142
+ ],
+ "Super Yeti": [
+  4000147
+ ],
+ "Furnace": [
+  4000150
+ ],
+ "Giant Giant": [
+  4000156
+ ],
+ "K.A.N.E": [
+  4000157
+ ],
+ "The Disarmer": [
+  4000158
+ ],
+ "YEETer": [
+  4000159
+ ],
+ "Meteor Golem": [
+  4000167,
+  4000177
+ ],
+ "Elephant Rider": [
+  4000185
+ ],
+ "Sky Wagon": [
+  4000188
+ ],
+ "Yeti Undertaker": [
+  4000190
+ ],
+ "Totem Thrower": [
+  4000194
+ ],
+ "Barch Squad": [
+  4000195
+ ],
+ "Giant Wizard Squad": [
+  4000196
+ ],
+ "Wall Breaker Squad": [
+  4000197
+ ],
+ "Minion Squad": [
+  4000198
+ ],
+ "Balloon Squad": [
+  4000199
+ ],
+ "Golem Witch Squad": [
+  4000200
+ ],
+ "Hog Rider Squad": [
+  4000201
+ ],
+ "Miner Squad": [
+  4000202
+ ],
+ "Healer Squad": [
+  4000203
+ ],
+ "P.E.K.K.A Titan Squad": [
+  4000204
+ ],
+ "Dragons Squad": [
+  4000205
+ ],
+ "Baby Dragon Squad": [
+  4000206
+ ],
+ "Lightning Spell": [
+  26000000
+ ],
+ "Healing Spell": [
+  26000001
+ ],
+ "Rage Spell": [
+  26000002
+ ],
+ "Jump Spell": [
+  26000003
+ ],
+ "Freeze Spell": [
+  26000005
+ ],
+ "Santa's Surprise": [
+  26000006
+ ],
+ "Poison Spell": [
+  26000009
+ ],
+ "Earthquake Spell": [
+  26000010
+ ],
+ "Haste Spell": [
+  26000011
+ ],
+ "Clone Spell": [
+  26000016
+ ],
+ "Skeleton Spell": [
+  26000017
+ ],
+ "Bat Spell": [
+  26000028
+ ],
+ "Invisibility Spell": [
+  26000035
+ ],
+ "Recall Spell": [
+  26000053
+ ],
+ "Overgrowth Spell": [
+  26000070
+ ],
+ "Bag of Frostmites": [
+  26000073
+ ],
+ "Revive Spell": [
+  26000098
+ ],
+ "Ice Block Spell": [
+  26000109
+ ],
+ "Totem Spell": [
+  26000120
+ ],
+ "Angry Spell": [
+  26000123
+ ],
+ "Heroic Spell": [
+  26000153
+ ],
+ "Barbarian King": [
+  28000000
+ ],
+ "Archer Queen": [
+  28000001
+ ],
+ "Grand Warden": [
+  28000002
+ ],
+ "Royal Champion": [
+  28000004
+ ],
+ "Minion Prince": [
+  28000006
+ ],
+ "Dragon Duke": [
+  28000007
+ ],
+ "L.A.S.S.I": [
+  73000000
+ ],
+ "Mighty Yak": [
+  73000001
+ ],
+ "Electro Owl": [
+  73000002
+ ],
+ "Unicorn": [
+  73000003
+ ],
+ "Phoenix": [
+  73000004
+ ],
+ "Poison Lizard": [
+  73000007
+ ],
+ "Diggy": [
+  73000008
+ ],
+ "Frosty": [
+  73000009
+ ],
+ "Spirit Fox": [
+  73000010
+ ],
+ "Angry Jelly": [
+  73000011
+ ],
+ "Sneezy": [
+  73000016
+ ],
+ "Greedy Raven": [
+  73000017
+ ],
+ "Barbarian Puppet": [
+  90000000
+ ],
+ "Rage Vial": [
+  90000001
+ ],
+ "Archer Puppet": [
+  90000002
+ ],
+ "Invisibility Vial": [
+  90000003
+ ],
+ "Eternal Tome": [
+  90000004
+ ],
+ "Life Gem": [
+  90000005
+ ],
+ "Seeking Shield": [
+  90000006
+ ],
+ "Royal Gem": [
+  90000007
+ ],
+ "Earthquake Boots": [
+  90000008
+ ],
+ "Hog Rider Puppet": [
+  90000009
+ ],
+ "Giant Gauntlet": [
+  90000010
+ ],
+ "Vampstache": [
+  90000011
+ ],
+ "Haste Vial": [
+  90000012
+ ],
+ "Rocket Spear": [
+  90000013
+ ],
+ "Spiky Ball": [
+  90000014
+ ],
+ "Frozen Arrow": [
+  90000015
+ ],
+ "Monolith Arrow": [
+  90000016
+ ],
+ "Giant Arrow": [
+  90000017
+ ],
+ "Heroic Torch": [
+  90000019
+ ],
+ "Healer Puppet": [
+  90000020
+ ],
+ "Fireball": [
+  90000022
+ ],
+ "Rage Gem": [
+  90000024
+ ],
+ "Snake Bracelet": [
+  90000032
+ ],
+ "Healing Tome": [
+  90000034
+ ],
+ "Dark Crown": [
+  90000035
+ ],
+ "Magic Mirror": [
+  90000039
+ ],
+ "Electro Boots": [
+  90000040
+ ],
+ "Lavaloon Puppet": [
+  90000041
+ ],
+ "Henchmen Puppet": [
+  90000042
+ ],
+ "Dark Orb": [
+  90000043
+ ],
+ "Metal Pants": [
+  90000044
+ ],
+ "Noble Iron": [
+  90000047
+ ],
+ "Action Figure": [
+  90000048
+ ],
+ "Meteor Staff": [
+  90000049
+ ],
+ "Frost Flake": [
+  90000050
+ ],
+ "Stick Horse": [
+  90000051
+ ],
+ "Fire Heart": [
+  90000052
+ ],
+ "Rocket Backpack": [
+  90000053
+ ],
+ "Stun Blaster": [
+  90000056
+ ],
+ "Flame Blower": [
+  90000057
+ ],
+ "Electro Fangs": [
+  90000059
+ ],
+ "Revenge Deck": [
+  90000060
+ ],
+ "Portal Pendant": [
+  90000061
+ ]
+}

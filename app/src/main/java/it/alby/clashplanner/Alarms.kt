@@ -1,0 +1,63 @@
+package it.alby.clashplanner
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+
+object Alarms {
+    private const val CHANNEL = "timers"
+
+    /** Un solo allarme, per il prossimo timer: quando scatta prepara il successivo. */
+    fun schedule(context: Context) {
+        val store = Store(context)
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val intent = PendingIntent.getBroadcast(
+            context, 0, Intent(context, AlarmReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val next = store.load()?.nextEnd(store.notifiedUntil)
+        if (next == null) manager.cancel(intent)
+        else manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next * 1000, intent)
+    }
+
+    fun notifyFinished(context: Context) {
+        val store = Store(context)
+        val now = now()
+        val done = store.load()?.finishedBetween(store.notifiedUntil, now).orEmpty()
+        store.notifiedUntil = now
+        if (done.isEmpty()) return
+        val names = Names(context)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Miglioramenti finiti", NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        for ((slot, timers) in done.groupBy { it.slot }) {
+            val helper = slot == Slot.HELPER
+            val text = timers.joinToString("\n") { if (helper) names[it.id] else "${names[it.id]} → livello ${it.level + 1}" }
+            // ID diverso per ogni istante, così un nuovo avviso non cancella quello non ancora letto.
+            manager.notify(
+                slot.name, timers.first().endsAt.toInt(),
+                Notification.Builder(context, CHANNEL)
+                    .setSmallIcon(R.drawable.ic_tile)
+                    .setContentTitle(if (helper) "Aiutanti disponibili" else "${slot.label}: finito")
+                    .setContentText(text)
+                    .setStyle(Notification.BigTextStyle().bigText(text))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+        }
+    }
+}
+
+/** Riceve l'allarme e anche riavvio e aggiornamento dell'app, dopo i quali Android cancella gli allarmi. */
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        Alarms.notifyFinished(context)
+        Alarms.schedule(context)
+    }
+}

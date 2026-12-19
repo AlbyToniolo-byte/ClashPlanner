@@ -1,0 +1,183 @@
+package it.alby.clashplanner
+
+import org.json.JSONObject
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+
+data class Step(val level: Int, val cost: Long, val seconds: Long, val townHall: Int, val building: Int)
+class Upgradable(val kind: String, val resource: String, val steps: List<Step>)
+
+class GameData(json: String) {
+    private val items: Map<Int, Upgradable>
+
+    init {
+        val root = JSONObject(json).getJSONObject("items")
+        items = root.keys().asSequence().mapNotNull { id ->
+            val o = root.getJSONObject(id)
+            // Equipaggiamenti (minerali) e aiutanti (gemme) non occupano costruttori né laboratorio.
+            if (o.getString("village") != "home" || o.getString("kind") in setOf("equipment", "helpers")) return@mapNotNull null
+            val steps = o.getJSONObject("steps")
+            id.toInt() to Upgradable(o.getString("kind"), o.optString("resource"), steps.keys().asSequence().map { level ->
+                val s = steps.getJSONObject(level)
+                Step(level.toInt(), s.optLong("cost"), s.optLong("seconds"), s.optInt("townHall"), s.optInt("building"))
+            }.filter { it.seconds > 0 }.sortedBy { it.level }.toList()) // durata zero: mura e super truppe
+        }.toMap()
+    }
+
+    operator fun get(id: Int) = items[id]
+}
+
+/** [passMonths] sono i mesi con il Pass Oro, acquistato o previsto; [discount] è la percentuale già sbloccata nel mese corrente. */
+data class PlanSettings(
+    val passMonths: Set<YearMonth> = emptySet(),
+    val discount: Int = 0,
+    val maxHeroes: Int = 2,
+    val favourites: Set<Int> = emptySet(),
+)
+
+data class Job(
+    val slot: Slot, val lane: Int, val id: Int, val level: Int, val start: Long, val end: Long,
+    val cost: Long, val resource: String, val discount: Int,
+)
+
+private const val TOWN_HALL = 1000001
+private const val LABORATORY = 1000007
+private const val DAY = 86400L
+/** Nei mesi futuri lo sconto pieno non è disponibile dal primo giorno: va sbloccato con i punti. Stima, non dato di gioco. */
+const val FULL_DISCOUNT_DAY = 10
+const val FULL_DISCOUNT = 20
+
+private val ARMY = setOf(
+    LABORATORY, 1000071, 1000000, 1000014, 1000006, 1000026, 1000020, 1000029, 1000059, 1000068, 1000070, 1000106,
+)
+private val STORAGES = setOf(1000003, 1000005, 1000024)
+private val COLLECTORS = setOf(1000002, 1000004, 1000023)
+
+/** Offensiva prima di tutto; i depositi precedono le difese perché alzano il limite di risorse. */
+private fun tier(id: Int, kind: String) = when {
+    id in ARMY -> 0
+    kind == "heroes" -> 1
+    id in STORAGES -> 2
+    kind == "traps" || id in COLLECTORS -> 4
+    else -> 3
+}
+
+private fun slotOf(kind: String) = when (kind) {
+    "troops", "spells" -> Slot.LAB
+    "pets" -> Slot.PET
+    else -> Slot.BUILDER
+}
+
+private class Chain(val id: Int, val item: Upgradable, val steps: List<Step>, var readyAt: Long) {
+    var next = 0
+    val slot = slotOf(item.kind)
+    val step get() = steps.getOrNull(next)
+    val left get() = steps.drop(next).sumOf { it.seconds }
+}
+
+fun PlanSettings.discountAt(at: Long, now: Long, zone: ZoneId): Int {
+    val date = Instant.ofEpochSecond(at).atZone(zone)
+    val month = YearMonth.from(date)
+    return when {
+        month !in passMonths -> 0
+        month == YearMonth.from(Instant.ofEpochSecond(now).atZone(zone)) -> discount
+        date.dayOfMonth >= FULL_DISCOUNT_DAY -> FULL_DISCOUNT
+        else -> 0
+    }
+}
+
+fun Village.builders(): Int {
+    val buildings = sections["buildings"].orEmpty()
+    return buildings.filter { it.id == 1000015 }.sumOf { it.count } + if (buildings.any { it.id == 1000064 }) 1 else 0
+}
+
+/**
+ * Simula costruttori, laboratorio e casa degli animali finché il villaggio non è al massimo per il municipio attuale.
+ * Suppone che le risorse bastino sempre: l'esportazione non dice quante ne hai né quante ne raccogli.
+ */
+fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Job> {
+    val townHall = village.sections["buildings"]?.firstOrNull { it.id == TOWN_HALL }?.level ?: return emptyList()
+    val running = village.timers.filter { it.endsAt > now && it.slot in setOf(Slot.BUILDER, Slot.LAB, Slot.PET) }
+
+    val chains = mutableListOf<Chain>()
+    for (item in village.sections.filterKeys { !it.endsWith("2") }.values.flatten()) {
+        val info = data[item.id] ?: continue
+        if (item.id == TOWN_HALL) continue
+        // Un lavoro in corso, o già finito dopo l'esportazione, conta come livello raggiunto alla sua scadenza.
+        val timers = village.timers.filter { it.id == item.id && it.level == item.level }
+        repeat(item.count) { n ->
+            val timer = timers.getOrNull(n)
+            val from = if (timer != null) item.level + 1 else item.level
+            chains += Chain(item.id, info, info.steps.filter { it.level > from && it.townHall <= townHall }, timer?.endsAt ?: now)
+        }
+    }
+
+    // Da quando ogni livello degli edifici che fanno da requisito è disponibile.
+    val reached = mutableMapOf<Int, MutableList<Pair<Int, Long>>>()
+    for (i in village.sections["buildings"].orEmpty()) reached.getOrPut(i.id) { mutableListOf() } += i.level to now
+    for (t in village.timers) reached.getOrPut(t.id) { mutableListOf() } += (t.level + 1) to t.endsAt
+    fun allowed(chain: Chain, step: Step, at: Long): Boolean {
+        val needs = when (chain.item.kind) {
+            "troops", "spells" -> LABORATORY
+            "heroes" -> 1000071
+            "pets" -> 1000068
+            else -> return true
+        }
+        return step.building == 0 || reached[needs].orEmpty().any { (level, from) -> level >= step.building && from <= at }
+    }
+
+    val heroes = running.filter { data[it.id]?.kind == "heroes" }.mapTo(mutableListOf()) { now to it.endsAt }
+    val assistant = village.sections["helpers"]?.firstOrNull { it.id == 93000001 }?.level ?: 0
+
+    // Corsia = chi lavora. Il costruttore goblin è temporaneo, quindi non conta tra quelli disponibili.
+    val lanes = mutableListOf<Triple<Slot, Int, Long>>()
+    for ((slot, size) in listOf(Slot.BUILDER to village.builders(), Slot.LAB to 1, Slot.PET to 1)) {
+        val busy = running.filter { it.slot == slot && !it.extra }.map { it.endsAt }
+        repeat(maxOf(size, busy.size)) { lanes += Triple(slot, it, busy.getOrElse(it) { now }) }
+    }
+
+    val jobs = mutableListOf<Job>()
+    while (lanes.isNotEmpty()) {
+        val lane = lanes.minWith(compareBy({ it.third }, { it.first }, { it.second }))
+        lanes -= lane
+        val (slot, number, at) = lane
+        val open = chains.filter { it.slot == slot && it.step != null }
+        if (open.isEmpty()) continue
+        val heroFree = heroes.count { (from, to) -> from <= at && to > at } < settings.maxHeroes
+        val pick = open
+            .filter { it.readyAt <= at && allowed(it, it.step!!, at) && (it.item.kind != "heroes" || heroFree) }
+            .minWithOrNull(
+                compareBy<Chain>({ if (it.id in settings.favourites) 0 else 1 }, { if (slot == Slot.BUILDER) tier(it.id, it.item.kind) else 0 })
+                    // Costruttori: prima la serie più lunga, così nessuna resta sola alla fine. Laboratorio: prima i potenziamenti rapidi.
+                    .thenBy { if (slot == Slot.BUILDER) -it.left else it.step!!.seconds }
+                    .thenBy { it.id },
+            )
+        if (pick == null) {
+            // Niente da avviare ora: riprova quando qualcosa si sblocca. Senza eventi futuri la corsia ha finito.
+            val events = open.map { it.readyAt } + heroes.map { it.second } + reached.values.flatten().map { it.second } + lanes.map { it.third }
+            events.filter { it > at }.minOrNull()?.let { lanes += Triple(slot, number, it) }
+            continue
+        }
+        val step = pick.step!!
+        val discount = settings.discountAt(at, now, zone)
+        var seconds = step.seconds * (100 - discount) / 100
+        // L'assistente lavora un'ora al giorno e aggiunge tante ore quanto è il suo livello.
+        if (slot == Slot.LAB) seconds = seconds * 24 / (24 + assistant)
+        val end = at + seconds
+        jobs += Job(slot, number, pick.id, step.level, at, end, step.cost * (100 - discount) / 100, pick.item.resource, discount)
+        if (pick.item.kind == "heroes") heroes += at to end
+        if (pick.item.kind == "buildings") reached.getOrPut(pick.id) { mutableListOf() } += step.level to end
+        pick.next++
+        pick.readyAt = end
+        lanes += Triple(slot, number, end)
+    }
+    return jobs.sortedWith(compareBy({ it.start }, { it.slot }, { it.lane }))
+}
+
+/** Punti al giorno necessari per arrivare a [target] entro [end]; null se il traguardo è raggiunto o il tempo è scaduto. */
+fun pace(points: Int, target: Int, end: Long, now: Long): Int? {
+    if (points >= target || end <= now) return null
+    val days = (end - now + DAY - 1) / DAY
+    return ((target - points + days - 1) / days).toInt()
+}

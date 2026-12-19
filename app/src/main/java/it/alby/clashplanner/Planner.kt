@@ -43,7 +43,6 @@ data class Job(
 
 private const val TOWN_HALL = 1000001
 private const val LABORATORY = 1000007
-private const val DAY = 86400L
 /** Nei mesi futuri lo sconto pieno non è disponibile dal primo giorno: va sbloccato con i punti. Stima, non dato di gioco. */
 const val FULL_DISCOUNT_DAY = 10
 const val FULL_DISCOUNT = 20
@@ -173,11 +172,4 @@ fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zo
         lanes += Triple(slot, number, end)
     }
     return jobs.sortedWith(compareBy({ it.start }, { it.slot }, { it.lane }))
-}
-
-/** Punti al giorno necessari per arrivare a [target] entro [end]; null se il traguardo è raggiunto o il tempo è scaduto. */
-fun pace(points: Int, target: Int, end: Long, now: Long): Int? {
-    if (points >= target || end <= now) return null
-    val days = (end - now + DAY - 1) / DAY
-    return ((target - points + days - 1) / days).toInt()
 }

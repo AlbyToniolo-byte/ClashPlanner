@@ -1,7 +1,6 @@
 package it.alby.clashplanner
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -67,12 +66,5 @@ class PlannerTest {
         assertEquals(26000001, lab.id)
         val full = data[26000001]!!.steps.single { it.level == lab.level }.seconds
         assertEquals(full * 24 / 36, lab.end - lab.start)
-    }
-
-    @Test fun `calcola il ritmo dei punti`() {
-        assertEquals(100, pace(1400, 2600, now + 12 * 86400, now))
-        assertEquals(1200, pace(1400, 2600, now + 60, now))
-        assertNull(pace(2600, 2600, now + 60, now))
-        assertNull(pace(0, 2600, now, now))
     }
 }

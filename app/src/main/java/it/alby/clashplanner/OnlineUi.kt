@@ -85,7 +85,7 @@ fun OnlineTab(onLevels: () -> Unit) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
                     val war = s.war
                     Text(if (war?.league == true) "Lega tra clan" else "Guerra", style = MaterialTheme.typography.titleMedium)
-                    if (war == null) Text(if (s.warPrivate) "Il registro guerre del clan è privato: un capo può renderlo pubblico" else "Nessuna guerra in corso")
+                    if (war == null) Text(if (s.warPrivate) "Guerra non disponibile: il registro guerre del clan è privato. Un capo può renderlo pubblico" else "Nessuna guerra in corso")
                     else {
                         Text("Contro ${war.opponent} · stelle ${war.stars} a ${war.theirStars}")
                         Text(warLine(war, now()))

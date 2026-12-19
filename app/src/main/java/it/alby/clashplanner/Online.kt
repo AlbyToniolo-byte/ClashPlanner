@@ -13,6 +13,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Base64
 import kotlin.concurrent.thread
 
 /** [attacksLeft] è null se non partecipi. Con [state] "preparation" gli attacchi non sono ancora aperti. */
@@ -25,6 +26,25 @@ data class War(
 data class Ranked(val leagueId: Int, val trophies: Int, val attacks: Int?, val rank: Int?)
 
 data class OnlineState(val ranked: Ranked, val war: War?, val warPrivate: Boolean, val fetchedAt: Long, val levels: Map<Int, Int> = emptyMap())
+
+/** Toglie ciò che si copia per sbaglio insieme alla chiave: a capo, spazi e prefisso. */
+fun cleanKey(text: String) = text.filterNot { it.isWhitespace() || it == '"' }.removePrefix("Bearer")
+
+/**
+ * Cerca nella chiave, che è un JWT leggibile senza rete, gli errori che il servizio riporta tutti come "accesso negato".
+ * Restituisce null se non trova problemi: può comunque essere stata revocata.
+ */
+fun keyProblem(key: String, ip: String): String? {
+    val parts = key.split('.')
+    val body = parts.getOrNull(1)?.let { runCatching { JSONObject(String(Base64.getUrlDecoder().decode(it))) }.getOrNull() }
+    if (parts.size != 3 || body == null) return "Chiave incompleta o non riconosciuta: nel portale aprila e copia tutto il testo lungo sotto Token"
+    val scopes = body.optJSONArray("scopes")?.toString().orEmpty()
+    if (scopes.isNotEmpty() && "clash" !in scopes) return "Questa chiave è di un altro gioco: creala su developer.clashofclans.com"
+    val ips = body.optJSONArray("limits").objects().flatMap { l -> l.optJSONArray("cidrs").let { a -> (0 until (a?.length() ?: 0)).map { a!!.getString(it) } } }
+    if (ips.isNotEmpty() && ips.none { it.substringBefore('/') == ip || it == "0.0.0.0/0" })
+        return "La chiave consente l'IP ${ips.joinToString()} invece di $ip: creane una nuova con quell'indirizzo"
+    return null
+}
 
 class ApiException(val code: Int, val reason: String) : IOException("$code $reason")
 
@@ -89,9 +109,10 @@ fun fetchOnline(tag: String, now: Long, levels: (JSONObject) -> Map<Int, Int> = 
     var war: War? = null
     var private = false
     if (clan.isNotEmpty()) {
-        // Il registro privato può chiudere una lettura ma non l'altra: si provano entrambe.
+        // Il giocatore è già stato letto, quindi la chiave è valida: qui un 403 significa registro guerre privato.
+        // Può chiudere una lettura ma non l'altra: si provano entrambe.
         fun unlessPrivate(read: () -> War?) = try { read() } catch (e: ApiException) {
-            if (e.code == 403 && "privateWarLog" in e.reason) { private = true; null } else throw e
+            if (e.code == 403) { private = true; null } else throw e
         }
         war = unlessPrivate { optional("/clans/${enc(clan)}/currentwar")?.let { parseWar(it, clan, tag, league = false) } }
             ?: unlessPrivate { leagueWar(clan, tag, ::enc, ::optional) }
@@ -117,7 +138,7 @@ class OnlineStore(context: Context) {
     val key get() = prefs.getString("key", "").orEmpty()
     val error get() = prefs.getString("error", "").orEmpty()
 
-    fun setKey(value: String) = prefs.edit().clear().putString("key", value.trim()).apply()
+    fun setKey(value: String) = prefs.edit().clear().putString("key", cleanKey(value)).apply()
     fun setError(value: String) = prefs.edit().putString("error", value).apply()
 
     fun load(): OnlineState? = runCatching {
@@ -186,7 +207,7 @@ object Online {
             val state = fetchOnline(village.tag, now(), { parseLevels(it, ids, owned) }) { get(it, key) }
             if (store.key == key) store.save(village.tag, state) // la chiave può essere stata rimossa nel frattempo
         } catch (e: ApiException) {
-            store.setError(explain(e))
+            store.setError(explain(e, key))
         } catch (e: Exception) {
             store.setError("Connessione non riuscita")
         }
@@ -194,9 +215,9 @@ object Online {
         Widget.update(context)
     }
 
-    private fun explain(e: ApiException) = when {
+    private fun explain(e: ApiException, key: String) = when {
         e.code == 403 && "invalidIp" in e.reason -> "La chiave non consente l'IP $PROXY_IP: creane una nuova con quell'indirizzo"
-        e.code == 403 -> "Chiave non valida o revocata"
+        e.code == 403 -> keyProblem(key, PROXY_IP) ?: "La chiave sembra corretta ma è stata rifiutata (${e.reason}): forse è stata eliminata dal portale"
         e.code == 404 -> "Giocatore non trovato"
         e.code == 429 -> "Troppe richieste: riprova tra poco"
         e.code == 503 -> "Clash of Clans è in manutenzione"

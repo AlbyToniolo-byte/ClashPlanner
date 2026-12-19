@@ -62,7 +62,7 @@ class OnlineTest {
     }
 
     @Test fun `registro privato non blocca i trofei`() {
-        val denied = ApiException(403, "accessDenied.privateWarLog")
+        val denied = ApiException(403, "accessDenied")
         val s = fetch("/players/%23ME" to player(), "/clans/%23OURS/currentwar" to denied, "/clans/%23OURS/currentwar/leaguegroup" to denied)
         assertTrue(s.warPrivate)
         assertNull(s.war)
@@ -71,8 +71,20 @@ class OnlineTest {
 
     @Test fun `la chiave rifiutata e un errore, non assenza di guerra`() {
         assertThrows(ApiException::class.java) {
-            fetch("/players/%23ME" to player(), "/clans/%23OURS/currentwar" to ApiException(403, "accessDenied.invalidIp"))
+            fetch("/players/%23ME" to ApiException(403, "accessDenied.invalidIp"))
         }
+    }
+
+    @Test fun `riconosce gli errori leggibili nella chiave`() {
+        fun key(body: String) = "e30." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(body.toByteArray()) + ".firma"
+        fun body(scope: String, ip: String) = """{"scopes":["$scope"],"limits":[{"tier":"developer/silver","type":"throttling"},{"cidrs":["$ip"],"type":"client"}]}"""
+        val ip = Online.PROXY_IP
+        assertNull(keyProblem(key(body("clash", ip)), ip))
+        assertTrue("1.2.3.4" in keyProblem(key(body("clash", "1.2.3.4")), ip)!!)
+        assertTrue("altro gioco" in keyProblem(key(body("royale", ip)), ip)!!)
+        assertTrue("incompleta" in keyProblem("nome della chiave", ip)!!)
+        assertTrue("incompleta" in keyProblem(key(body("clash", ip)).dropLast(6), ip)!!)
+        assertEquals("a.b.c", cleanKey(" Bearer a.b\n .c \n"))
     }
 
     @Test fun `livelli dal nome inglese all'identificatore posseduto`() {

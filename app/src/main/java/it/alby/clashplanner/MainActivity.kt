@@ -94,13 +94,14 @@ private fun App(village: Village?, names: Names, data: GameData, plans: PlanStor
                     )
                 } else {
                     PrimaryTabRow(tab) {
-                        listOf("In corso", "Piano", "Livelli").forEachIndexed { i, title ->
+                        listOf("In corso", "Piano", "Guerra", "Livelli").forEachIndexed { i, title ->
                             Tab(tab == i, { tab = i }, text = { Text(title) })
                         }
                     }
                     when (tab) {
                         0 -> Running(village, names)
                         1 -> PlanTab(village, names, data, settings, change)
+                        2 -> OnlineTab()
                         else -> Levels(village, names)
                     }
                 }

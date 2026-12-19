@@ -1,0 +1,84 @@
+package it.alby.clashplanner
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Risposte inventate, nello stesso formato di quelle reali. */
+class OnlineTest {
+    private val me = "#ME"
+    private fun player(extra: String = "") =
+        """{"tag":"#ME","trophies":10,"clan":{"tag":"#OURS","name":"Noi"},"leagueTier":{"id":105000033}$extra}"""
+    private val inGroup = ""","currentLeagueGroupTag":"#G1","currentLeagueSeasonId":1796014800"""
+    private val group = """{"members":[{"playerTag":"#A","leagueTrophies":800},{"playerTag":"#ME","leagueTrophies":700,"attackWinCount":10,"attackLoseCount":2},
+        {"playerTag":"#B","leagueTrophies":700},{"playerTag":"#C","leagueTrophies":900}],"attackLogs":[],"defenseLogs":[]}"""
+
+    private fun war(state: String, ours: String = "clan", tag: String = "#OURS", attacks: Int = 1, per: String = "\"attacksPerMember\":2,", member: String = me): String {
+        val list = List(attacks) { """{"stars":3}""" }.joinToString()
+        val us = """{"tag":"$tag","name":"Noi","stars":12,"members":[{"tag":"$member"${if (attacks > 0) ",\"attacks\":[$list]" else ""}}]}"""
+        val them = """{"tag":"#THEM","name":"Loro","stars":9,"members":[]}"""
+        val (clan, opponent) = if (ours == "clan") us to them else them to us
+        return """{"state":"$state",$per"startTime":"20261206T210221.000Z","endTime":"20261207T210221.000Z","clan":$clan,"opponent":$opponent}"""
+    }
+
+    private fun fetch(vararg answers: Pair<String, Any>): OnlineState {
+        val map = answers.toMap()
+        return fetchOnline(me, 5) { path ->
+            when (val a = map[path]) {
+                null -> throw ApiException(404, "notFound")
+                is ApiException -> throw a
+                else -> JSONObject(a as String)
+            }
+        }
+    }
+
+    @Test fun `guerra normale con un attacco rimasto`() {
+        val s = fetch("/players/%23ME" to player(), "/clans/%23OURS/currentwar" to war("inWar"))
+        assertEquals(War(false, "inWar", "Loro", 12, 9, 1796590941, 1796677341, 1), s.war)
+        assertEquals(1796677341 - WAR_NOTICE, s.war!!.noticeAt())
+    }
+
+    @Test fun `nessun avviso se gli attacchi sono finiti o non partecipi`() {
+        assertNull(parseWar(JSONObject(war("inWar", attacks = 2)), "#OURS", me, false)!!.noticeAt())
+        val out = parseWar(JSONObject(war("inWar", member = "#X")), "#OURS", me, false)!!
+        assertNull(out.attacksLeft)
+        assertNull(out.noticeAt())
+        assertNull(parseWar(JSONObject(war("warEnded")), "#OURS", me, false))
+    }
+
+    @Test fun `lega tra clan sceglie il turno in corso anche se siamo avversari`() {
+        val s = fetch(
+            "/players/%23ME" to player(), "/clans/%23OURS/currentwar" to """{"state":"notInWar","clan":{},"opponent":{}}""",
+            "/clans/%23OURS/currentwar/leaguegroup" to """{"state":"inWar","rounds":[{"warTags":["#W0"]},{"warTags":["#W1","#W2"]},{"warTags":["#W3"]},{"warTags":["#0","#0"]}]}""",
+            "/clanwarleagues/wars/%23W1" to war("inWar", tag = "#ALTRI", per = ""),
+            "/clanwarleagues/wars/%23W2" to war("inWar", ours = "opponent", attacks = 0, per = ""),
+            "/clanwarleagues/wars/%23W3" to war("preparation", attacks = 0, per = ""),
+        )
+        assertEquals(War(true, "inWar", "Loro", 12, 9, 1796590941, 1796677341, 1), s.war)
+    }
+
+    @Test fun `registro privato non blocca i trofei`() {
+        val denied = ApiException(403, "accessDenied.privateWarLog")
+        val s = fetch("/players/%23ME" to player(), "/clans/%23OURS/currentwar" to denied, "/clans/%23OURS/currentwar/leaguegroup" to denied)
+        assertTrue(s.warPrivate)
+        assertNull(s.war)
+        assertEquals(10, s.ranked.trophies)
+    }
+
+    @Test fun `la chiave rifiutata e un errore, non assenza di guerra`() {
+        assertThrows(ApiException::class.java) {
+            fetch("/players/%23ME" to player(), "/clans/%23OURS/currentwar" to ApiException(403, "accessDenied.invalidIp"))
+        }
+    }
+
+    @Test fun `posizione e attacchi classificati`() {
+        val s = fetch("/players/%23ME" to player(inGroup), "/leaguegroup/%23G1/1796014800?playerTag=%23ME" to group)
+        assertEquals(Ranked(105000033, 700, 12, 3), s.ranked)
+        assertFalse(s.warPrivate)
+        assertEquals(Ranked(105000033, 10, null, null), fetch("/players/%23ME" to player()).ranked)
+    }
+}

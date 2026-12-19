@@ -1,6 +1,6 @@
 # Dati di terze parti
 
-`app/src/main/assets/names.json` e `upgrades.json` derivano da [clashy.py](https://github.com/ClashKingInc/clashy.py), distribuito con questa licenza:
+`app/src/main/assets/names.json`, `upgrades.json` e `leagues.json` derivano da [clashy.py](https://github.com/ClashKingInc/clashy.py), distribuito con questa licenza:
 
 ```
 MIT License

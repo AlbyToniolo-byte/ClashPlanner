@@ -11,4 +11,5 @@
     <TextView android:id="@+id/next" style="@style/WidgetLine" />
     <TextView android:id="@+id/lab" style="@style/WidgetLine" />
     <TextView android:id="@+id/then" style="@style/WidgetLine" />
+    <TextView android:id="@+id/war" style="@style/WidgetLine" android:visibility="gone" />
 </LinearLayout>

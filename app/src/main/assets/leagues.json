@@ -1,0 +1,150 @@
+{
+ "105000000": {
+  "name": "Non in classifica",
+  "attacks": 0
+ },
+ "105000001": {
+  "name": "Lega Scheletro (1)",
+  "attacks": 6
+ },
+ "105000002": {
+  "name": "Lega Scheletro (2)",
+  "attacks": 6
+ },
+ "105000003": {
+  "name": "Lega Scheletro (3)",
+  "attacks": 6
+ },
+ "105000004": {
+  "name": "Lega Barbaro (4)",
+  "attacks": 6
+ },
+ "105000005": {
+  "name": "Lega Barbaro (5)",
+  "attacks": 6
+ },
+ "105000006": {
+  "name": "Lega Barbaro (6)",
+  "attacks": 6
+ },
+ "105000007": {
+  "name": "Lega Arciere (7)",
+  "attacks": 8
+ },
+ "105000008": {
+  "name": "Lega Arciere (8)",
+  "attacks": 8
+ },
+ "105000009": {
+  "name": "Lega Arciere (9)",
+  "attacks": 8
+ },
+ "105000010": {
+  "name": "Lega Stregone (10)",
+  "attacks": 8
+ },
+ "105000011": {
+  "name": "Lega Stregone (11)",
+  "attacks": 8
+ },
+ "105000012": {
+  "name": "Lega Stregone (12)",
+  "attacks": 8
+ },
+ "105000013": {
+  "name": "Lega Valchiria (13)",
+  "attacks": 10
+ },
+ "105000014": {
+  "name": "Lega Valchiria (14)",
+  "attacks": 10
+ },
+ "105000015": {
+  "name": "Lega Valchiria (15)",
+  "attacks": 10
+ },
+ "105000016": {
+  "name": "Lega Strega (16)",
+  "attacks": 10
+ },
+ "105000017": {
+  "name": "Lega Strega (17)",
+  "attacks": 10
+ },
+ "105000018": {
+  "name": "Lega Strega (18)",
+  "attacks": 10
+ },
+ "105000019": {
+  "name": "Lega Golem (19)",
+  "attacks": 12
+ },
+ "105000020": {
+  "name": "Lega Golem (20)",
+  "attacks": 12
+ },
+ "105000021": {
+  "name": "Lega Golem (21)",
+  "attacks": 12
+ },
+ "105000022": {
+  "name": "Lega P.E.K.K.A (22)",
+  "attacks": 12
+ },
+ "105000023": {
+  "name": "Lega P.E.K.K.A (23)",
+  "attacks": 12
+ },
+ "105000024": {
+  "name": "Lega P.E.K.K.A (24)",
+  "attacks": 12
+ },
+ "105000025": {
+  "name": "Lega Titano (25)",
+  "attacks": 12
+ },
+ "105000026": {
+  "name": "Lega Titano (26)",
+  "attacks": 12
+ },
+ "105000027": {
+  "name": "Lega Titano (27)",
+  "attacks": 12
+ },
+ "105000028": {
+  "name": "Lega Drago (28)",
+  "attacks": 14
+ },
+ "105000029": {
+  "name": "Lega Drago (29)",
+  "attacks": 14
+ },
+ "105000030": {
+  "name": "Lega Drago (30)",
+  "attacks": 14
+ },
+ "105000031": {
+  "name": "Lega Elettro (31)",
+  "attacks": 18
+ },
+ "105000032": {
+  "name": "Lega Elettro (32)",
+  "attacks": 18
+ },
+ "105000033": {
+  "name": "Lega Elettro (33)",
+  "attacks": 18
+ },
+ "105000034": {
+  "name": "Lega Leggende III",
+  "attacks": 24
+ },
+ "105000035": {
+  "name": "Lega Leggende II",
+  "attacks": 30
+ },
+ "105000036": {
+  "name": "Lega Leggende I",
+  "attacks": 0
+ }
+}

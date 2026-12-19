@@ -12,7 +12,7 @@ import android.content.Intent
 object Alarms {
     private const val CHANNEL = "timers"
 
-    /** Un solo allarme, per il prossimo timer: quando scatta prepara il successivo. */
+    /** Un solo allarme, per la prossima scadenza, timer o guerra: quando scatta prepara il successivo. */
     fun schedule(context: Context) {
         val store = Store(context)
         val manager = context.getSystemService(AlarmManager::class.java)
@@ -20,7 +20,8 @@ object Alarms {
             context, 0, Intent(context, AlarmReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val next = store.load()?.nextEnd(store.notifiedUntil)
+        val war = OnlineStore(context).load()?.war?.noticeAt()?.takeIf { it > store.notifiedUntil }
+        val next = listOfNotNull(store.load()?.nextEnd(store.notifiedUntil), war).minOrNull()
         if (next == null) manager.cancel(intent)
         else manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next * 1000, intent)
     }
@@ -28,14 +29,25 @@ object Alarms {
     fun notifyFinished(context: Context) {
         val store = Store(context)
         val now = now()
-        val done = store.load()?.finishedBetween(store.notifiedUntil, now).orEmpty()
+        val since = store.notifiedUntil
+        val done = store.load()?.finishedBetween(since, now).orEmpty()
         store.notifiedUntil = now
+        val war = OnlineStore(context).load()?.war?.takeIf { w -> w.end > now && w.noticeAt()?.let { it in (since + 1)..now } == true }
+        if (done.isEmpty() && war == null) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Miglioramenti e guerra", NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        if (war != null) {
+            val text = warLine(war, now)
+            manager.notify(
+                "WAR", war.end.toInt(),
+                Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_tile).setContentTitle("Guerra contro ${war.opponent}")
+                    .setContentText(text).setContentIntent(open).setAutoCancel(true).build(),
+            )
+        }
         if (done.isEmpty()) return
         val names = Names(context)
         val ready = plan(store.load()!!, GameData.load(context), PlanStore(context).load(), now).filter { it.start <= now }
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Miglioramenti finiti", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         for ((slot, timers) in done.groupBy { it.slot }) {
             val helper = slot == Slot.HELPER
             val finished = timers.map { if (helper) names[it.id] else "${names[it.id]} → livello ${it.level + 1}" }

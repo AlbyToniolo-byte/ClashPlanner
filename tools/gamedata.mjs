@@ -1,4 +1,4 @@
-// Rigenera names.json e upgrades.json in app/src/main/assets dai dati di gioco di ClashKingInc/clashy.py (MIT).
+// Rigenera names.json, upgrades.json e leagues.json in app/src/main/assets dai dati di gioco di ClashKingInc/clashy.py (MIT).
 // Uso, dalla radice del progetto: node tools/gamedata.mjs   (richiede gh autenticato)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -28,6 +28,11 @@ for (const kind of ['buildings', 'traps', 'troops', 'guardians', 'spells', 'hero
     if (Object.keys(steps).length) upgrades[o._id] = { kind, village: o.village ?? 'home', resource: o.upgrade_resource, steps };
   }
 }
+// Leghe classificate: l'API dà solo il nome inglese e non quanti attacchi spettano ogni settimana.
+// Leggende I ha regole proprie (8 sembra giornaliero): 0 significa totale settimanale non noto.
+const leagues = {};
+for (const l of data.league_tiers) leagues[l._id] = { name: text[l.TID?.name]?.IT || l.name, attacks: l._id === 105000036 ? 0 : l.battle_count ?? 0 };
+
 // Controllo su un valore noto da due fonti indipendenti: se fallisce è cambiato il formato o il bilanciamento.
 const check = upgrades[1000106]?.steps[11];
 if (check?.cost !== 26000000 || check.seconds !== 1166400) console.warn('ATTENZIONE: Caserma delle squadre 11 diversa dal valore atteso', check);
@@ -35,4 +40,5 @@ if (check?.cost !== 26000000 || check.seconds !== 1166400) console.warn('ATTENZI
 mkdirSync('app/src/main/assets', { recursive: true });
 writeFileSync('app/src/main/assets/names.json', JSON.stringify(names, null, 1) + '\n');
 writeFileSync('app/src/main/assets/upgrades.json', JSON.stringify({ source: sha, date, items: upgrades }) + '\n');
+writeFileSync('app/src/main/assets/leagues.json', JSON.stringify(leagues, null, 1) + '\n');
 console.log(`${Object.keys(names).length} nomi, ${Object.keys(upgrades).length} voci con miglioramenti, dati del ${date} (${sha.slice(0, 7)})`);

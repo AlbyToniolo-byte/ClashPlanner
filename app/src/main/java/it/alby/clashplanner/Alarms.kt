@@ -32,19 +32,22 @@ object Alarms {
         store.notifiedUntil = now
         if (done.isEmpty()) return
         val names = Names(context)
+        val ready = plan(store.load()!!, GameData.load(context), PlanStore(context).load(), now).filter { it.start <= now }
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Miglioramenti finiti", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         for ((slot, timers) in done.groupBy { it.slot }) {
             val helper = slot == Slot.HELPER
-            val text = timers.joinToString("\n") { if (helper) names[it.id] else "${names[it.id]} → livello ${it.level + 1}" }
+            val finished = timers.map { if (helper) names[it.id] else "${names[it.id]} → livello ${it.level + 1}" }
+            val next = ready.filter { it.slot == slot }.take(timers.size).map { "Ora avvia: ${names[it.id]} → ${it.level} (${price(it)})" }
+            val text = (finished + next).joinToString("\n")
             // ID diverso per ogni istante, così un nuovo avviso non cancella quello non ancora letto.
             manager.notify(
                 slot.name, timers.first().endsAt.toInt(),
                 Notification.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.ic_tile)
                     .setContentTitle(if (helper) "Aiutanti disponibili" else "${slot.label}: finito")
-                    .setContentText(text)
+                    .setContentText((next + finished).first())
                     .setStyle(Notification.BigTextStyle().bigText(text))
                     .setContentIntent(open)
                     .setAutoCancel(true)
@@ -59,5 +62,6 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Alarms.notifyFinished(context)
         Alarms.schedule(context)
+        Widget.update(context)
     }
 }

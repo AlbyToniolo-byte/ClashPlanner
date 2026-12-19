@@ -10,8 +10,8 @@ enum class Slot(val label: String) {
 
 data class Item(val id: Int, val level: Int, val count: Int)
 
-/** [endsAt] è in secondi Unix: deriva dall'ora dell'esportazione, non da quella dell'importazione. [extra] indica il costruttore o ricercatore goblin, temporaneo. */
-data class Timer(val slot: Slot, val id: Int, val level: Int, val endsAt: Long, val helped: Boolean, val extra: Boolean = false)
+/** [endsAt] è in secondi Unix: deriva dall'ora dell'esportazione, non da quella dell'importazione. [extra] indica il costruttore o ricercatore goblin, temporaneo; [session] i secondi rimasti all'aiutante se sta lavorando ora. */
+data class Timer(val slot: Slot, val id: Int, val level: Int, val endsAt: Long, val helped: Boolean, val extra: Boolean = false, val session: Long = 0)
 
 data class Village(val tag: String, val exportedAt: Long, val timers: List<Timer>, val sections: Map<String, List<Item>>)
 
@@ -44,14 +44,46 @@ fun parseVillage(text: String): Village? {
             .map { (k, same) -> Item(k.first, k.second, same.sumOf { it.count }) }
             .sortedWith(compareBy({ it.id }, { -it.level }))
     }
-    return Village(tag, at, timers.sortedBy { it.endsAt }, sections)
+    val helpers = root.optJSONArray("helpers")?.objects().orEmpty().associateBy { it.optInt("data") }
+    val real = timers.map { t ->
+        val helper = helpers[when (t.slot) { Slot.BUILDER -> APPRENTICE; Slot.LAB -> ASSISTANT; else -> 0 }]
+        if (!t.helped || helper == null) t
+        else t.copy(endsAt = assistedEnd(at, t.endsAt - at, helper.optInt("lvl"), t.session, at + helper.optLong("helper_cooldown")))
+    }
+    return Village(tag, at, real.sortedBy { it.endsAt }, sections)
+}
+
+const val APPRENTICE = 93000000
+const val ASSISTANT = 93000001
+private const val SESSION = 3600L
+/** Un turno di un'ora ogni 23. */
+const val HELPER_CYCLE_HOURS = 23
+
+/**
+ * Il timer del gioco ignora i turni futuri dell'aiutante assegnato in modo ricorrente: qui vengono contati.
+ * In un turno il lavoro avanza di 1 + [level] ore. [running] è il turno in corso, [next] l'inizio del prossimo.
+ */
+fun assistedEnd(from: Long, seconds: Long, level: Int, running: Long, next: Long): Long {
+    var time = from
+    var left = seconds
+    var start = if (running > 0) from else next
+    var length = if (running > 0) running else SESSION
+    while (true) {
+        if (left <= start - time) return time + left
+        left -= start - time
+        if (left <= length * (1 + level)) return start + (left + level) / (1 + level)
+        left -= length * (1 + level)
+        time = start + length
+        start = if (start < next) maxOf(next, time) else start + HELPER_CYCLE_HOURS * 3600L
+        length = SESSION
+    }
 }
 
 // Ricorsivo perché le difese artigianali annidano i moduli dentro "types".
 private fun collectTimers(array: JSONArray, slot: Slot, at: Long, out: MutableList<Timer>) {
     for (o in array.objects()) {
         val seconds = o.optLong(if (slot == Slot.HELPER) "helper_cooldown" else "timer")
-        if (seconds > 0) out += Timer(slot, o.optInt("data"), o.optInt("lvl"), at + seconds, o.optBoolean("helper_recurrent"), o.optBoolean("extra"))
+        if (seconds > 0) out += Timer(slot, o.optInt("data"), o.optInt("lvl"), at + seconds, o.optBoolean("helper_recurrent"), o.optBoolean("extra"), o.optLong("helper_timer"))
         for (k in o.keys()) o.optJSONArray(k)?.let { collectTimers(it, slot, at, out) }
     }
 }
@@ -69,7 +101,7 @@ fun remaining(seconds: Long): String {
     val h = seconds % 86400 / 3600
     val m = seconds % 3600 / 60
     return when {
-        d > 0 -> "${d}g ${h}h"
+        d > 0 -> if (h > 0) "${d}g ${h}h" else "${d}g"
         h > 0 -> "${h}h ${m}m"
         else -> "${maxOf(m, 1)}m"
     }

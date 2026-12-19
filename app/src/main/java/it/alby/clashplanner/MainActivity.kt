@@ -11,8 +11,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,7 +41,7 @@ class MainActivity : ComponentActivity() {
         village = store.load()
         if (savedInstanceState == null) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         val names = Names(this)
-        val data = GameData(assets.open("upgrades.json").bufferedReader().use { it.readText() })
+        val data = GameData.load(this)
         val plans = PlanStore(this)
         setContent { App(village, names, data, plans) { importClipboard(silent = false) } }
     }
@@ -77,7 +80,7 @@ private fun App(village: Village?, names: Names, data: GameData, plans: PlanStor
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var settings by remember { mutableStateOf(plans.load()) }
-        val change = { s: PlanSettings -> settings = s; plans.save(s) }
+        val change = { s: PlanSettings -> settings = s; plans.save(s); Widget.update(context) }
         Scaffold(
             topBar = { TopAppBar(title = { Text("Clash Planner") }, actions = { TextButton(onImport) { Text("Importa") } }) },
         ) { padding ->
@@ -114,19 +117,19 @@ private fun Running(village: Village, names: Names) {
             value = now()
         }
     }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item { Text("${village.tag} · esportato ${clock(village.exportedAt)}", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) }
-        if (village.timers.isEmpty()) item { Text("Nessun miglioramento in corso.", Modifier.padding(16.dp)) }
+    Columns {
+        wide { Text("${village.tag} · esportato ${clock(village.exportedAt)}", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) }
+        if (village.timers.isEmpty()) wide { Text("Nessun miglioramento in corso.", Modifier.padding(16.dp)) }
         for ((slot, timers) in village.timers.groupBy { it.slot }.toSortedMap()) {
             val helper = slot == Slot.HELPER
-            item { Header(if (helper) slot.label else "${slot.label} · ${timers.count { it.endsAt > now }} in corso") }
+            wide { Header(if (helper) slot.label else "${slot.label} · ${timers.count { it.endsAt > now }} in corso") }
             items(timers) { t ->
                 ListItem(
                     headlineContent = { Text(names[t.id]) },
                     supportingContent = {
                         val what = if (helper) "Livello ${t.level}" else "Livello ${t.level} → ${t.level + 1}"
-                        // L'aiutante dovrebbe accorciare il timer: l'ora calcolata è quindi un limite massimo.
-                        Text("$what · ${if (t.helped) "entro " else ""}${clock(t.endsAt)}" + if (t.helped) " · con aiutante" else "")
+                        // Con l'aiutante è una stima: il gioco mostra un tempo più lungo, senza i turni futuri.
+                        Text("$what · ${if (t.helped) "circa " else ""}${clock(t.endsAt)}" + if (t.helped) " · con aiutante" else "")
                     },
                     trailingContent = {
                         Text(if (helper && t.endsAt <= now) "pronto" else remaining(t.endsAt - now), style = MaterialTheme.typography.titleMedium)
@@ -134,7 +137,7 @@ private fun Running(village: Village, names: Names) {
                 )
             }
         }
-        if (village.timers.any { it.endsAt <= now && it.slot != Slot.HELPER }) item {
+        if (village.timers.any { it.endsAt <= now && it.slot != Slot.HELPER }) wide {
             Text("Qualcosa è finito: avvia i nuovi lavori nel gioco ed esporta di nuovo.", Modifier.padding(16.dp))
         }
     }
@@ -142,10 +145,10 @@ private fun Running(village: Village, names: Names) {
 
 @Composable
 private fun Levels(village: Village, names: Names) {
-    LazyColumn(Modifier.fillMaxSize()) {
+    Columns {
         for ((key, label) in SECTIONS) {
             val list = village.sections[key] ?: continue
-            item { Header(label) }
+            wide { Header(label) }
             items(list) { i ->
                 ListItem(
                     headlineContent = { Text(names[i.id] + if (i.count > 1) " ×${i.count}" else "") },
@@ -155,6 +158,12 @@ private fun Levels(village: Village, names: Names) {
         }
     }
 }
+
+/** Una colonna sul telefono chiuso, due sul pieghevole aperto. */
+@Composable
+fun Columns(content: LazyGridScope.() -> Unit) = LazyVerticalGrid(GridCells.Adaptive(340.dp), Modifier.fillMaxSize(), content = content)
+
+fun LazyGridScope.wide(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
 fun Header(text: String) =

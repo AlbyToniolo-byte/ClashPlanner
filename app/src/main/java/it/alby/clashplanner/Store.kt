@@ -9,7 +9,10 @@ import java.io.File
 enum class ImportResult(val message: String) {
     IMPORTED("Villaggio importato"),
     OLD("Questa esportazione è già stata importata o è più vecchia"),
-    NOT_AN_EXPORT("Negli appunti non c'è un'esportazione di Clash of Clans")
+    UNREADABLE("Appunti vuoti, oppure Android non permette di leggerli: prova dall'app"),
+    IMAGE("Negli appunti c'è un'immagine, forse uno screenshot: copia di nuovo l'esportazione dal gioco"),
+    INCOMPLETE("L'esportazione negli appunti è incompleta: copiala di nuovo dal gioco"),
+    NOT_AN_EXPORT("Negli appunti c'è un altro testo: copia di nuovo l'esportazione dal gioco")
 }
 
 class Store(private val context: Context) {
@@ -25,9 +28,10 @@ class Store(private val context: Context) {
     /** Funziona solo con una nostra finestra in primo piano: Android nega gli appunti alle app in background. */
     fun importClipboard(): ImportResult {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
-        val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-        clipboard.primaryClipDescription?.let { prefs.edit().putLong("clip", it.timestamp).apply() }
-        return import(text)
+        val clip = clipboard.primaryClip?.takeIf { it.itemCount > 0 } ?: return ImportResult.UNREADABLE
+        prefs.edit().putLong("clip", clip.description.timestamp).apply()
+        if (clip.description.hasMimeType("image/*")) return ImportResult.IMAGE
+        return import(clip.getItemAt(0).coerceToText(context).toString())
     }
 
     /** Guarda solo la data della copia: leggere il contenuto a ogni apertura mostrerebbe ogni volta l'avviso di sistema. */
@@ -37,7 +41,7 @@ class Store(private val context: Context) {
     }
 
     private fun import(text: String): ImportResult {
-        val new = parseVillage(text) ?: return ImportResult.NOT_AN_EXPORT
+        val new = parseVillage(text) ?: return if ("\"timestamp\"" in text && "#" in text) ImportResult.INCOMPLETE else ImportResult.NOT_AN_EXPORT
         val old = load()
         if (old != null && old.tag == new.tag && new.exportedAt <= old.exportedAt) return ImportResult.OLD
         val out = file.startWrite()
@@ -50,6 +54,7 @@ class Store(private val context: Context) {
         }
         notifiedUntil = now() // ciò che è già scaduto quando importi lo vedi nell'app, non serve un avviso
         Alarms.schedule(context)
+        Widget.update(context)
         return ImportResult.IMPORTED
     }
 }

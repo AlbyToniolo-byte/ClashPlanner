@@ -6,11 +6,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,8 +51,8 @@ fun PlanTab(village: Village, names: Names, data: GameData, settings: PlanSettin
     val now = remember(village, settings) { now() }
     val jobs = remember(village, settings) { plan(village, data, settings, now) }
     val heroesOut = village.timers.filter { it.endsAt > now && data[it.id]?.kind == "heroes" }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item {
+    Columns {
+        wide {
             Card(Modifier.padding(16.dp).fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -72,34 +70,47 @@ fun PlanTab(village: Village, names: Names, data: GameData, settings: PlanSettin
                 }
             }
         }
-        item {
+        wide {
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 Text("Eroi insieme", Modifier.padding(top = 14.dp))
                 for (n in 0..6) FilterChip(settings.maxHeroes == n, { onChange(settings.copy(maxHeroes = n)) }, { Text("$n") })
             }
         }
-        item { PassBonus(settings, onChange) }
+        wide { PassBonus(settings, onChange) }
+        val (ready, later) = jobs.partition { it.start <= now }
+        if (ready.isNotEmpty()) {
+            wide { Header("Da avviare adesso") }
+            items(ready) { JobRow(it, now, names, settings, onChange) }
+        }
         for (slot in listOf(Slot.BUILDER, Slot.LAB, Slot.PET)) {
             // Oltre i prossimi lavori il piano cambierà comunque a ogni esportazione.
-            val next = jobs.filter { it.slot == slot }.take(if (slot == Slot.BUILDER) 24 else 12)
+            val next = later.filter { it.slot == slot }.take(if (slot == Slot.BUILDER) 24 else 12)
             if (next.isEmpty()) continue
-            item { Header("${slot.label}: prossimi lavori") }
-            items(next) { job ->
-                val star = job.id in settings.favourites
-                ListItem(
-                    modifier = Modifier.clickable {
-                        onChange(settings.copy(favourites = if (star) settings.favourites - job.id else settings.favourites + job.id))
-                    },
-                    headlineContent = { Text((if (star) "★ " else "") + "${names[job.id]} → ${job.level}") },
-                    supportingContent = {
-                        val discount = if (job.discount > 0) " · Pass −${job.discount}%" else ""
-                        Text("${if (job.start <= now) "Ora" else clock(job.start)} · ${NUMBER.format(job.cost)} ${RESOURCES[job.resource] ?: job.resource}$discount")
-                    },
-                    trailingContent = { Text(remaining(job.end - job.start)) },
-                )
-            }
+            wide { Header("${slot.label}: prossimi lavori") }
+            items(next) { JobRow(it, now, names, settings, onChange) }
         }
     }
+}
+
+fun price(job: Job) = "${NUMBER.format(job.cost)} ${RESOURCES[job.resource] ?: job.resource}"
+
+@Composable
+private fun JobRow(job: Job, now: Long, names: Names, settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
+    val star = job.id in settings.favourites
+    ListItem(
+        modifier = Modifier.clickable {
+            onChange(settings.copy(favourites = if (star) settings.favourites - job.id else settings.favourites + job.id))
+        },
+        headlineContent = { Text((if (star) "★ " else "") + "${names[job.id]} → ${job.level}") },
+        supportingContent = {
+            val start = if (job.start <= now) "" else "${clock(job.start)} · "
+            val discount = if (job.discount > 0) " · Pass −${job.discount}%" else ""
+            // L'assistente segue sempre il laboratorio: va indicato solo a chi dare l'apprendista.
+            val helper = if (job.helped && job.slot == Slot.BUILDER) " · con apprendista" else ""
+            Text(start + price(job) + discount + helper)
+        },
+        trailingContent = { Text(remaining(job.end - job.start)) },
+    )
 }
 
 @Composable

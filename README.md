@@ -3,6 +3,7 @@ App Android personale: importa l'esportazione del villaggio di Clash of Clans, m
 
 - Nel gioco: Impostazioni → Altre impostazioni → Esportazione dati → Copia.
 - Poi riquadro rapido «Importa villaggio», oppure apri l'app.
+- Widget 4x2: costruttori liberi, prossime scadenze e mossa successiva.
 - Compilazione: `bash build.sh` (Git Bash). Dati di gioco: `node tools/gamedata.mjs`.
 
 I dati restano sul telefono: l'app non chiede il permesso di accedere a Internet.

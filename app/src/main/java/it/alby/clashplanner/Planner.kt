@@ -1,5 +1,6 @@
 package it.alby.clashplanner
 
+import android.content.Context
 import org.json.JSONObject
 import java.time.Instant
 import java.time.YearMonth
@@ -26,6 +27,10 @@ class GameData(json: String) {
     }
 
     operator fun get(id: Int) = items[id]
+
+    companion object {
+        fun load(context: Context) = GameData(context.assets.open("upgrades.json").bufferedReader().use { it.readText() })
+    }
 }
 
 /** [passMonths] sono i mesi con il Pass Oro, acquistato o previsto; [discount] è la percentuale già sbloccata nel mese corrente. */
@@ -38,7 +43,7 @@ data class PlanSettings(
 
 data class Job(
     val slot: Slot, val lane: Int, val id: Int, val level: Int, val start: Long, val end: Long,
-    val cost: Long, val resource: String, val discount: Int,
+    val cost: Long, val resource: String, val discount: Int, val helped: Boolean = false,
 )
 
 private const val TOWN_HALL = 1000001
@@ -127,7 +132,11 @@ fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zo
     }
 
     val heroes = running.filter { data[it.id]?.kind == "heroes" }.mapTo(mutableListOf()) { now to it.endsAt }
-    val assistant = village.sections["helpers"]?.firstOrNull { it.id == 93000001 }?.level ?: 0
+    fun helper(id: Int) = village.sections["helpers"]?.firstOrNull { it.id == id }?.level ?: 0
+    val assistant = helper(ASSISTANT)
+    val apprentice = helper(APPRENTICE)
+    // L'apprendista segue un lavoro fino in fondo, poi passa al primo che parte.
+    var apprenticeFree = running.firstOrNull { it.slot == Slot.BUILDER && it.helped }?.endsAt ?: now
 
     // Corsia = chi lavora. Il costruttore goblin è temporaneo, quindi non conta tra quelli disponibili.
     val lanes = mutableListOf<Triple<Slot, Int, Long>>()
@@ -160,11 +169,15 @@ fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zo
         }
         val step = pick.step!!
         val discount = settings.discountAt(at, now, zone)
-        var seconds = step.seconds * (100 - discount) / 100
-        // L'assistente lavora un'ora al giorno e aggiunge tante ore quanto è il suo livello.
-        if (slot == Slot.LAB) seconds = seconds * 24 / (24 + assistant)
-        val end = at + seconds
-        jobs += Job(slot, number, pick.id, step.level, at, end, step.cost * (100 - discount) / 100, pick.item.resource, discount)
+        // A ogni ciclo l'aiutante aggiunge tante ore quanto è il suo livello.
+        val help = when {
+            slot == Slot.LAB -> assistant
+            slot == Slot.BUILDER && at >= apprenticeFree -> apprentice
+            else -> 0
+        }
+        val end = at + step.seconds * (100 - discount) / 100 * HELPER_CYCLE_HOURS / (HELPER_CYCLE_HOURS + help)
+        if (slot == Slot.BUILDER && help > 0) apprenticeFree = end
+        jobs += Job(slot, number, pick.id, step.level, at, end, step.cost * (100 - discount) / 100, pick.item.resource, discount, help > 0)
         if (pick.item.kind == "heroes") heroes += at to end
         if (pick.item.kind == "buildings") reached.getOrPut(pick.id) { mutableListOf() } += step.level to end
         pick.next++

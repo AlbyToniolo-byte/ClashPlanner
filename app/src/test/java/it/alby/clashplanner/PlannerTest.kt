@@ -27,7 +27,7 @@ class PlannerTest {
         for (lane in jobs.groupBy { it.slot to it.lane }.values) lane.zipWithNext { a, b -> assertTrue(b.start >= a.end) }
         // Quattro timer su sei costruttori: due sono liberi subito.
         assertEquals(2, jobs.count { it.slot == Slot.BUILDER && it.start == now })
-        assertEquals(now + 600000, jobs.first { it.slot == Slot.LAB }.start)
+        assertEquals(village.timers.single { it.slot == Slot.LAB }.endsAt, jobs.first { it.slot == Slot.LAB }.start)
     }
 
     @Test fun `offensiva prima delle difese e mai troppi eroi insieme`() {
@@ -39,7 +39,15 @@ class PlannerTest {
             for (h in heroes) assertTrue(heroes.count { it.start <= h.start && it.end > h.start } <= max)
         }
         // Caserma delle squadre: il 12 parte appena finisce l'11 in corso e si libera un costruttore.
-        assertEquals(now + 800000, jobs.single { it.id == 1000106 }.start)
+        assertEquals(village.timers.single { it.id == 1000106 }.endsAt, jobs.single { it.id == 1000106 }.start)
+    }
+
+    @Test fun `l'apprendista segue un lavoro alla volta`() {
+        val helped = plan().filter { it.slot == Slot.BUILDER && it.helped }.sortedBy { it.start }
+        assertTrue(helped.size > 5)
+        assertTrue(helped.first().start >= village.timers.single { it.id == 1000106 }.endsAt)
+        helped.zipWithNext { a, b -> assertTrue(b.start >= a.end) }
+        for (j in helped) assertEquals(data[j.id]!!.steps.single { it.level == j.level }.seconds * 23 / 31, j.end - j.start)
     }
 
     @Test fun `i livelli dello stesso eroe sono in ordine`() {
@@ -65,6 +73,6 @@ class PlannerTest {
         val lab = plan(PlanSettings(favourites = setOf(26000001))).first { it.slot == Slot.LAB }
         assertEquals(26000001, lab.id)
         val full = data[26000001]!!.steps.single { it.level == lab.level }.seconds
-        assertEquals(full * 24 / 36, lab.end - lab.start)
+        assertEquals(full * 23 / 35, lab.end - lab.start)
     }
 }

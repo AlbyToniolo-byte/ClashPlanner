@@ -8,8 +8,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.time.Instant
@@ -27,6 +30,7 @@ class PlanStore(context: Context) {
         discount = if (prefs.getString("discountMonth", "") == YearMonth.now().toString()) prefs.getInt("discount", 0) else 0,
         maxHeroes = prefs.getInt("heroes", 2),
         favourites = prefs.getStringSet("favourites", emptySet())!!.map { it.toInt() }.toSet(),
+        freeInLeague = prefs.getBoolean("freeInLeague", true),
     )
 
     fun save(s: PlanSettings) = prefs.edit()
@@ -34,6 +38,7 @@ class PlanStore(context: Context) {
         .putInt("discount", s.discount).putString("discountMonth", YearMonth.now().toString())
         .putInt("heroes", s.maxHeroes)
         .putStringSet("favourites", s.favourites.map { it.toString() }.toSet())
+        .putBoolean("freeInLeague", s.freeInLeague)
         .apply()
 }
 
@@ -69,7 +74,8 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
                 )
             }
         }
-        item {
+        if (jobs.isNotEmpty()) item { Needed(jobs, now) }
+        wide {
             val free = heroesOut.isEmpty()
             Entry(
                 R.drawable.ic_war, if (free) Slot.PET.tint() else MaterialTheme.colorScheme.error, if (free) "Eroi pronti per la guerra" else "Guerra sconsigliata",
@@ -90,6 +96,23 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
         }
         wide { Unofficial() }
     }
+}
+
+/** Quanto raccogliere per non lasciare fermi costruttori, laboratorio e animali. */
+@Composable
+private fun Needed(jobs: List<Job>, now: Long) = Panel {
+    val week = needed(jobs, now, 7)
+    val month = needed(jobs, now, 30)
+    @Composable
+    fun line(label: String, a: String, b: String) = Row {
+        val soft = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(label, Modifier.weight(0.8f), style = MaterialTheme.typography.bodyMedium, color = soft)
+        for (text in listOf(a, b)) Text(text, Modifier.weight(1f), if (label.isEmpty()) soft else Color.Unspecified, textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge)
+    }
+    Text("Risorse necessarie", style = MaterialTheme.typography.titleMedium)
+    line("", "7 giorni", "30 giorni")
+    for ((key, label) in RESOURCES) if (key in month) line(label.replaceFirstChar { it.uppercase() }, NUMBER.format(week[key] ?: 0), NUMBER.format(month[key]))
+    Text("Per i lavori del piano che partono entro quei giorni, mura ed equipaggiamenti esclusi.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Spazi non separabili: freccia e livello non restano soli a capo. */
@@ -136,7 +159,7 @@ private fun Options(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("Regole del piano", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Eroi insieme: ${settings.maxHeroes} · Pass Oro: ${if (pass) "attivo, −$discount%" else "no"}",
+                    "Eroi insieme: ${settings.maxHeroes} · Liberi in lega: ${if (settings.freeInLeague) "sì" else "no"} · Pass Oro: ${if (pass) "−$discount%" else "no"}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -145,6 +168,16 @@ private fun Options(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
         if (!open) return@Panel
         Label("Eroi in miglioramento insieme, al massimo")
         Choice((0..6).toList(), settings.maxHeroes, { "$it" }) { onChange(settings.copy(maxHeroes = it)) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Eroi liberi per la lega tra clan", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Non avvia eroi che sarebbero in miglioramento dal ${LEAGUE_DAYS.first} all'${LEAGUE_DAYS.last} del mese.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(settings.freeInLeague, { onChange(settings.copy(freeInLeague = it)) })
+        }
         Label("Mesi in cui hai il Pass Oro o pensi di prenderlo")
         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             for (m in (0L..5L).map(month::plusMonths)) {

@@ -116,4 +116,39 @@ class PlannerTest {
         assertEquals(listOf(star, two, one) + (usual - setOf(star, two, one)), order(jobs))
         assertEquals(plan().filter { it.slot == Slot.BUILDER }, jobs.filter { it.slot == Slot.BUILDER })
     }
+
+    private fun at(month: Int, day: Int, year: Int = 2027) = java.time.LocalDate.of(year, month, day).atStartOfDay(zone).toEpochSecond()
+
+    @Test fun `la lega occupa i giorni dal 2 all'11 estremi compresi`() {
+        assertEquals(null, leagueEnd(at(12, 20, 2026), at(1, 2), zone)) // finisce appena prima
+        assertEquals(at(1, 12), leagueEnd(at(12, 20, 2026), at(1, 2) + 1, zone))
+        assertEquals(at(1, 12), leagueEnd(at(1, 12) - 1, at(1, 15), zone))
+        assertEquals(null, leagueEnd(at(1, 12), at(2, 2), zone)) // parte appena dopo
+        assertEquals(at(1, 12), leagueEnd(at(1, 1), at(1, 20), zone)) // la contiene
+        assertEquals(at(3, 12), leagueEnd(at(2, 12), at(3, 3), zone))
+    }
+
+    @Test fun `gli eroi restano liberi durante la lega senza perdere livelli ne fermare gli altri lavori`() {
+        val free = PlanSettings(freeInLeague = true)
+        fun heroes(jobs: List<Job>) = jobs.filter { data[it.id]!!.kind == "heroes" }
+        fun inLeague(j: Job) = generateSequence(java.time.Instant.ofEpochSecond(j.start).atZone(zone).toLocalDate()) { it.plusDays(1) }
+            .takeWhile { it.atStartOfDay(zone).toEpochSecond() < j.end }.any { it.dayOfMonth in 2..11 }
+        assertTrue(heroes(plan()).any(::inLeague)) // senza la regola succede, quindi la prova conta
+        val jobs = plan(free)
+        assertTrue(heroes(jobs).none(::inLeague))
+        fun levels(l: List<Job>) = l.map { it.id to it.level }.sortedWith(compareBy({ it.first }, { it.second }))
+        assertEquals(levels(plan()), levels(jobs))
+        assertTrue(jobs.any { it.slot == Slot.BUILDER && inLeague(it) })
+        assertEquals(plan().filter { it.slot != Slot.BUILDER }, jobs.filter { it.slot != Slot.BUILDER })
+        // Con zero eroi ammessi non deve aspettare una lega dopo l'altra all'infinito.
+        assertEquals(0, heroes(plan(free.copy(maxHeroes = 0))).size)
+    }
+
+    @Test fun `le risorse contano i lavori che partono entro il termine`() {
+        fun job(start: Long, cost: Long, resource: String) = Job(Slot.BUILDER, 0, 1, 1, start, start + 99, cost, resource, 0)
+        val jobs = listOf(job(now, 10, "Gold"), job(now + 7 * 86400 - 1, 5, "Gold"), job(now + 7 * 86400, 100, "Gold"), job(now + 5, 7, "Dark Elixir"))
+        assertEquals(mapOf("Gold" to 15L, "Dark Elixir" to 7L), needed(jobs, now, 7))
+        assertEquals(115L, needed(jobs, now, 30)["Gold"])
+        assertEquals(setOf("Gold", "Elixir", "Dark Elixir"), needed(plan(), now, 30).keys)
+    }
 }

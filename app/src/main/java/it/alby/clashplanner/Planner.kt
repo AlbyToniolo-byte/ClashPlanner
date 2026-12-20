@@ -48,13 +48,39 @@ class GameData(json: String) {
     }
 }
 
-/** [passMonths] sono i mesi con il Pass Oro, acquistato o previsto; [discount] è la percentuale già sbloccata nel mese corrente. */
+/**
+ * [passMonths] sono i mesi con il Pass Oro, acquistato o previsto; [discount] è la percentuale già sbloccata nel mese corrente.
+ * [freeInLeague] tiene gli eroi disponibili nei giorni della lega tra clan.
+ */
 data class PlanSettings(
     val passMonths: Set<YearMonth> = emptySet(),
     val discount: Int = 0,
     val maxHeroes: Int = 2,
     val favourites: Set<Int> = emptySet(),
+    val freeInLeague: Boolean = false,
 )
+
+/**
+ * Giorni del mese in cui si può attaccare in lega. Ogni clan parte quando si iscrive: le iscrizioni aprono il 1° e durano due giorni,
+ * poi uno di preparazione e sette di battaglia. L'app non sa quando partirà il clan, quindi vale l'intervallo che copre tutti i casi.
+ */
+val LEAGUE_DAYS = 2..11
+
+/** Fine della prima lega che cade tra [start] e [end]; null se non ce n'è. */
+fun leagueEnd(start: Long, end: Long, zone: ZoneId): Long? {
+    fun day(month: YearMonth, day: Int) = month.atDay(day).atStartOfDay(zone).toEpochSecond()
+    var month = YearMonth.from(Instant.ofEpochSecond(start).atZone(zone))
+    while (day(month, LEAGUE_DAYS.first) < end) {
+        val over = day(month, LEAGUE_DAYS.last + 1)
+        if (over > start) return over
+        month = month.plusMonths(1)
+    }
+    return null
+}
+
+/** Costo, per risorsa, dei lavori che partono nei prossimi [days] giorni. */
+fun needed(jobs: List<Job>, now: Long, days: Int): Map<String, Long> =
+    jobs.filter { it.start < now + days * 86400L }.groupBy { it.resource }.mapValues { (_, same) -> same.sumOf { it.cost } }
 
 data class Job(
     val slot: Slot, val lane: Int, val id: Int, val level: Int, val start: Long, val end: Long,
@@ -65,6 +91,9 @@ const val TOWN_HALL = 1000001
 private const val LABORATORY = 1000007
 /** Sconto del pass dal giorno indicato: il 5% è subito attivo, il resto si sblocca con i punti. I giorni dopo il primo sono stime, non dati di gioco. */
 val DISCOUNTS = listOf(1 to 5, 4 to 10, 7 to 15, 10 to 20)
+
+/** Pausa più breve tra due leghe, a febbraio: dal 12 al 1° marzo. */
+private const val LEAGUE_GAP = 17 * 86400L
 
 private val ARMY = setOf(
     LABORATORY, 1000071, 1000000, 1000014, 1000006, 1000026, 1000020, 1000029, 1000059, 1000068, 1000070, 1000106,
@@ -170,9 +199,20 @@ fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zo
         val (slot, number, at) = lane
         val open = chains.filter { it.slot == slot && it.step != null }
         if (open.isEmpty()) continue
+        val discount = settings.discountAt(at, now, zone)
+        // A ogni ciclo l'aiutante aggiunge tante ore quanto è il suo livello.
+        val help = when {
+            slot == Slot.LAB -> assistant
+            slot == Slot.BUILDER && at >= apprenticeFree -> apprentice
+            else -> 0
+        }
+        fun endOf(step: Step) = at + step.seconds * (100 - discount) / 100 * HELPER_CYCLE_HOURS / (HELPER_CYCLE_HOURS + help)
         val heroFree = heroes.count { (from, to) -> from <= at && to > at } < settings.maxHeroes
-        val pick = open
-            .filter { it.readyAt <= at && allowed(it, it.step!!, at) && (it.item.kind != "heroes" || heroFree) }
+        val ready = open.filter { it.readyAt <= at && allowed(it, it.step!!, at) && (it.item.kind != "heroes" || heroFree) }
+        // Un lavoro più lungo della pausa tra due leghe non troverebbe mai posto: in quel caso la regola non vale.
+        val waits = ready.filter { settings.freeInLeague && it.item.kind == "heroes" && it.step!!.seconds <= LEAGUE_GAP }
+            .mapNotNull { c -> leagueEnd(at, endOf(c.step!!), zone)?.let { c to it } }.toMap()
+        val pick = ready.filter { it !in waits }
             .minWithOrNull(
                 compareBy<Chain>({ if (it.id in settings.favourites) 0 else 1 }, { if (slot == Slot.BUILDER) tier(it.id, it.item.kind) else -(uses[it.id] ?: 0) })
                     // Costruttori: prima la serie più lunga, così nessuna resta sola alla fine. Laboratorio: prima i potenziamenti rapidi.
@@ -181,19 +221,12 @@ fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zo
             )
         if (pick == null) {
             // Niente da avviare ora: riprova quando qualcosa si sblocca. Senza eventi futuri la corsia ha finito.
-            val events = open.map { it.readyAt } + heroes.map { it.second } + reached.values.flatten().map { it.second } + lanes.map { it.third }
+            val events = open.map { it.readyAt } + heroes.map { it.second } + reached.values.flatten().map { it.second } + lanes.map { it.third } + waits.values
             events.filter { it > at }.minOrNull()?.let { lanes += Triple(slot, number, it) }
             continue
         }
         val step = pick.step!!
-        val discount = settings.discountAt(at, now, zone)
-        // A ogni ciclo l'aiutante aggiunge tante ore quanto è il suo livello.
-        val help = when {
-            slot == Slot.LAB -> assistant
-            slot == Slot.BUILDER && at >= apprenticeFree -> apprentice
-            else -> 0
-        }
-        val end = at + step.seconds * (100 - discount) / 100 * HELPER_CYCLE_HOURS / (HELPER_CYCLE_HOURS + help)
+        val end = endOf(step)
         if (slot == Slot.BUILDER && help > 0) apprenticeFree = end
         jobs += Job(slot, number, pick.id, step.level, at, end, step.cost * (100 - discount) / 100, pick.item.resource, discount, help > 0)
         if (pick.item.kind == "heroes") heroes += at to end

@@ -19,7 +19,7 @@ Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa q
 
 | In corso | Piano | Battaglie | Villaggio |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/schermate/in-corso.webp" width="200" alt="Scheda In corso: timer, costruttori liberi e lavori da avviare"> | <img src="docs/schermate/piano.webp" width="200" alt="Scheda Piano: date finali e coda dei prossimi lavori"> | <img src="docs/schermate/battaglie.webp" width="200" alt="Scheda Battaglie: guerra tra clan con attacchi e basi rimaste"> | <img src="docs/schermate/villaggio.webp" width="200" alt="Scheda Villaggio: completamento del municipio e livelli guadagnati"> |
+| <img src="docs/schermate/in-corso.webp" width="200" alt="Scheda In corso: timer, costruttori liberi e lavori da avviare"> | <img src="docs/schermate/piano.webp" width="200" alt="Scheda Piano: date finali, risorse necessarie e coda dei prossimi lavori"> | <img src="docs/schermate/battaglie.webp" width="200" alt="Scheda Battaglie: guerra tra clan con attacchi e basi rimaste"> | <img src="docs/schermate/villaggio.webp" width="200" alt="Scheda Villaggio: completamento del municipio e livelli guadagnati"> |
 
 <sub>Schermate con dati inventati.</sub>
 
@@ -30,7 +30,7 @@ Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa q
 | Scheda | Cosa mostra |
 |---|---|
 | **In corso** | Il prossimo miglioramento a finire, i costruttori liberi, i lavori da avviare adesso e i timer di costruttori, laboratorio, casa degli animali, base del costruttore e aiutanti. |
-| **Piano** | La coda dei prossimi lavori di costruttori, laboratorio e animali, con costo, durata e data in cui tutto sarà al massimo per il municipio attuale. Mostra anche gli equipaggiamenti e sconsiglia la guerra se un eroe è in miglioramento. |
+| **Piano** | La coda dei prossimi lavori di costruttori, laboratorio e animali, con costo, durata e data in cui tutto sarà al massimo per il municipio attuale. Riassume le risorse necessarie per i lavori dei prossimi 7 e 30 giorni. Mostra anche gli equipaggiamenti e sconsiglia la guerra se un eroe è in miglioramento. |
 | **Battaglie** | Facoltativa, richiede una chiave API. Guerra e lega tra clan con stelle, distruzione, attacchi rimasti e basi da attaccare. Classificata con zona di promozione o retrocessione, statistiche e settimane precedenti. Con la chiave si aggiornano anche i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti. |
 | **Villaggio** | Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. |
 
@@ -56,7 +56,7 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 - **Costruttori**: prima edifici dell'esercito, poi eroi, depositi, difese, infine trappole e collettori.
 - **Laboratorio e animali**: prima ciò che compare negli eserciti salvati, poi i potenziamenti più rapidi.
 - **Stella**: mette un elemento davanti agli altri.
-- **Regole modificabili**: numero massimo di eroi in miglioramento insieme (predefinito 2), mesi con Pass Oro e relativo sconto.
+- **Regole modificabili**: numero massimo di eroi in miglioramento insieme (predefinito 2), eroi liberi nei giorni della lega tra clan (dal 2 all'11 del mese), mesi con Pass Oro e relativo sconto.
 - **Aiutanti**: le durate tengono conto di apprendista e assistente.
 
 > [!IMPORTANT]

@@ -97,4 +97,13 @@ class PlannerTest {
         val first = plan(village.copy(sections = village.sections + ("buildings" to buildings)), data, PlanSettings(), now, zone).first { it.slot == Slot.BUILDER }
         assertEquals(listOf(1000070L, 11L, 31_000_000L, 1_339_200L, now), listOf(first.id.toLong(), first.level.toLong(), first.cost, first.end - first.start, first.start))
     }
+
+    @Test fun `in laboratorio prima la stella poi le truppe usate in piu eserciti`() {
+        fun order(jobs: List<Job>) = jobs.filter { it.slot == Slot.LAB }.map { it.id }.distinct()
+        val usual = order(plan())
+        val (one, two, star) = usual.reversed()
+        val jobs = plan(village, data, PlanSettings(favourites = setOf(star)), now, zone, mapOf(one to 1, two to 2))
+        assertEquals(listOf(star, two, one) + (usual - setOf(star, two, one)), order(jobs))
+        assertEquals(plan().filter { it.slot == Slot.BUILDER }, jobs.filter { it.slot == Slot.BUILDER })
+    }
 }

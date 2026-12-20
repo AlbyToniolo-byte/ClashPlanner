@@ -46,7 +46,7 @@ private fun date(seconds: Long) = DATE.format(Instant.ofEpochSecond(seconds).atZ
 private const val GEAR = "Equipaggiamenti"
 
 @Composable
-fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, settings: PlanSettings, now: Long, onChange: (PlanSettings) -> Unit) {
+fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, settings: PlanSettings, now: Long, uses: Map<Int, Int> = emptyMap(), onChange: (PlanSettings) -> Unit) {
     val heroesOut = village.timers.filter { it.endsAt > now && data[it.id]?.kind == "heroes" }
     val slots = listOf(Slot.BUILDER, Slot.LAB, Slot.PET).filter { s -> jobs.any { it.slot == s } }
     // Nome corto, così anche gli equipaggiamenti si vedono senza scorrere.
@@ -83,7 +83,7 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
             // I lavori lontani cambieranno a ogni esportazione, quindi partono nascosti. Vanno però annunciati: altrimenti sembrano dimenticati.
             val queue = jobs.filter { it.slot == slot }
             val first = if (slot == Slot.BUILDER) 26 else 13
-            items(if (all) queue else queue.take(first)) { JobRow(it, now, names, settings, onChange) }
+            items(if (all) queue else queue.take(first)) { JobRow(it, now, names, settings, uses[it.id] ?: 0, onChange) }
             if (queue.size > first) wide {
                 FilledTonalButton({ all = !all }) { Text(if (all) "Mostra solo i primi $first" else "Mostra tutti: altri ${queue.size - first}") }
             }
@@ -98,9 +98,10 @@ fun target(name: String, level: Int) = "$name\u00A0→\u00A0$level"
 fun price(job: Job) = "${NUMBER.format(job.cost)} ${RESOURCES[job.resource] ?: job.resource}"
 
 @Composable
-private fun JobRow(job: Job, now: Long, names: Names, settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
+private fun JobRow(job: Job, now: Long, names: Names, settings: PlanSettings, armies: Int, onChange: (PlanSettings) -> Unit) {
     // L'assistente segue sempre il laboratorio: va indicato solo a chi dare l'apprendista.
-    val notes = listOfNotNull(if (job.discount > 0) "Pass −${job.discount}%" else null, if (job.helped && job.slot == Slot.BUILDER) "Con apprendista" else null)
+    val notes = listOfNotNull(if (job.discount > 0) "Pass −${job.discount}%" else null, if (job.helped && job.slot == Slot.BUILDER) "Con apprendista" else null,
+        if (armies > 0) (if (armies == 1) "In 1 esercito" else "In $armies eserciti") else null)
     Entry(
         job.slot.icon, job.slot.tint(), target(names[job.id], job.level),
         "${if (job.start <= now) "Adesso" else clock(job.start)}\n${price(job)}", remaining(job.end - job.start), notes.joinToString(" · "), job.id, job.level - 1,

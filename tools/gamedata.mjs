@@ -51,7 +51,9 @@ for (const kind of ['buildings', 'traps', 'troops', 'guardians', 'spells', 'hero
         townHall: row.required_townhall, ...(need ? { building: need } : {}),
       };
     }
-    if (Object.keys(steps).length) upgrades[o._id] = { kind, village: o.village ?? 'home', resource: o.upgrade_resource, ...(kind === 'equipment' ? { hero: data.heroes.find((h) => h.name === o.hero)?._id } : {}), steps };
+    // Super truppe e squadre combattono al livello delle truppe di base.
+    const bases = o.super_troop ? [o.super_troop.original_id] : o.squad?.members.map((m) => m.troop_id);
+    if (Object.keys(steps).length) upgrades[o._id] = { kind, village: o.village ?? 'home', resource: o.upgrade_resource, ...(kind === 'equipment' ? { hero: data.heroes.find((h) => h.name === o.hero)?._id } : {}), ...(bases ? { bases } : {}), steps };
   }
 }
 // L'API indica truppe, eroi, incantesimi ed equipaggiamenti del villaggio principale solo con il nome inglese.

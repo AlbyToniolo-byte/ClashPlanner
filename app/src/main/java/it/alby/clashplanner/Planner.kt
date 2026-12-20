@@ -12,6 +12,8 @@ class Upgradable(val kind: String, val resource: String, val steps: List<Step>)
 class GameData(json: String) {
     private val items: Map<Int, Upgradable>
     val gear: Map<Int, Gear>
+    /** Truppe da cui prendono il livello le super truppe e le squadre. */
+    val bases: Map<Int, List<Int>>
 
     init {
         val root = JSONObject(json).getJSONObject("items")
@@ -24,6 +26,9 @@ class GameData(json: String) {
                 val s = steps.getJSONObject(level)
                 Step(level.toInt(), s.optLong("cost"), s.optLong("seconds"), s.optInt("townHall"), s.optInt("building"))
             }.filter { it.seconds > 0 }.sortedBy { it.level }.toList()) // durata zero: mura e super truppe
+        }.toMap()
+        bases = root.keys().asSequence().mapNotNull { id ->
+            root.getJSONObject(id).optJSONArray("bases")?.let { a -> id.toInt() to List(a.length()) { a.getInt(it) } }
         }.toMap()
         gear = root.keys().asSequence().filter { root.getJSONObject(it).getString("kind") == "equipment" }.associate { id ->
             val o = root.getJSONObject(id)
@@ -108,9 +113,10 @@ fun Village.builders(): Int {
 
 /**
  * Simula costruttori, laboratorio e casa degli animali finché il villaggio non è al massimo per il municipio attuale.
+ * [uses] dice in quanti eserciti salvati compare ogni truppa: laboratorio e animali partono da quelle più usate.
  * Suppone che le risorse bastino sempre: l'esportazione non dice quante ne hai né quante ne raccogli.
  */
-fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Job> {
+fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zone: ZoneId = ZoneId.systemDefault(), uses: Map<Int, Int> = emptyMap()): List<Job> {
     val townHall = village.sections["buildings"]?.firstOrNull { it.id == TOWN_HALL }?.level ?: return emptyList()
     val running = village.timers.filter { it.endsAt > now && it.slot in setOf(Slot.BUILDER, Slot.LAB, Slot.PET) }
 
@@ -166,7 +172,7 @@ fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zo
         val pick = open
             .filter { it.readyAt <= at && allowed(it, it.step!!, at) && (it.item.kind != "heroes" || heroFree) }
             .minWithOrNull(
-                compareBy<Chain>({ if (it.id in settings.favourites) 0 else 1 }, { if (slot == Slot.BUILDER) tier(it.id, it.item.kind) else 0 })
+                compareBy<Chain>({ if (it.id in settings.favourites) 0 else 1 }, { if (slot == Slot.BUILDER) tier(it.id, it.item.kind) else -(uses[it.id] ?: 0) })
                     // Costruttori: prima la serie più lunga, così nessuna resta sola alla fine. Laboratorio: prima i potenziamenti rapidi.
                     .thenBy { if (slot == Slot.BUILDER) -it.left else it.step!!.seconds }
                     .thenBy { it.id },

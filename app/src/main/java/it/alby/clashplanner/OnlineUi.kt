@@ -1,20 +1,21 @@
 package it.alby.clashplanner
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,30 +70,9 @@ fun OnlineTab(onLevels: () -> Unit) {
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         state?.let { s ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-                    Text("Classificata", style = MaterialTheme.typography.titleMedium)
-                    Text("${leagues.name(s.ranked.leagueId)} · ${s.ranked.trophies} trofei")
-                    val total = leagues.attacks(s.ranked.leagueId)
-                    if (s.ranked.attacks == null) Text("Non sei in un gruppo questa settimana")
-                    else {
-                        Text("Posizione nel gruppo: ${s.ranked.rank}")
-                        Text(if (total > 0) "Attacchi da fare: ${(total - s.ranked.attacks).coerceAtLeast(0)} su $total" else "Attacchi fatti: ${s.ranked.attacks}")
-                    }
-                }
-            }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-                    val war = s.war
-                    Text(if (war?.league == true) "Lega tra clan" else "Guerra", style = MaterialTheme.typography.titleMedium)
-                    if (war == null) Text(if (s.warPrivate) "Guerra non disponibile: il registro guerre del clan è privato. Un capo può renderlo pubblico" else "Nessuna guerra in corso")
-                    else {
-                        Text("Contro ${war.opponent} · stelle ${war.stars} a ${war.theirStars}")
-                        Text(warLine(war, now()))
-                    }
-                }
-            }
-            Text("Aggiornato ${clock(s.fetchedAt)}, con i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti", style = MaterialTheme.typography.bodySmall)
+            RankedPanel(s.ranked, leagues)
+            WarPanel(s)
+            Text("Aggiornato ${clock(s.fetchedAt)}, con i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ scope.launch { refresh() } }, enabled = !loading) { Text(if (loading) "Aggiorno…" else "Aggiorna") }
@@ -110,6 +90,49 @@ fun OnlineTab(onLevels: () -> Unit) {
 }
 
 @Composable
+private fun RankedPanel(ranked: Ranked, leagues: Leagues) = Panel {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Badge(R.drawable.ic_trophy, Slot.BUILDER.tint())
+        Column(Modifier.weight(1f)) {
+            Text(leagues.name(ranked.leagueId), style = MaterialTheme.typography.titleMedium)
+            Text(
+                ranked.rank?.let { "Posizione $it nel gruppo" } ?: "Nessun gruppo questa settimana",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("${ranked.trophies}", style = MaterialTheme.typography.titleLarge)
+            Text("trofei", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    val total = leagues.attacks(ranked.leagueId)
+    if (ranked.attacks == null) return@Panel
+    if (total == 0) return@Panel Text("Attacchi fatti: ${ranked.attacks}", style = MaterialTheme.typography.labelLarge)
+    val left = (total - ranked.attacks).coerceAtLeast(0)
+    Bar(1f - left.toFloat() / total)
+    Text(if (left == 0) "Attacchi della settimana completati" else "Attacchi da fare: $left su $total", style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable
+private fun WarPanel(state: OnlineState) {
+    val war = state.war ?: return Entry(
+        R.drawable.ic_war, MaterialTheme.colorScheme.onSurfaceVariant, if (state.warPrivate) "Guerra non disponibile" else "Nessuna guerra in corso",
+        if (state.warPrivate) "Il registro guerre del clan è privato. Un capo può renderlo pubblico." else "Quando il clan ne inizia una, la vedi qui.",
+    )
+    val soft = Color.White.copy(alpha = 0.75f)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Violet).padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        Text(if (war.league) "Lega tra clan" else "Guerra tra clan", color = soft, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("${war.stars}", color = Gold, style = MaterialTheme.typography.headlineMedium)
+            Icon(painterResource(R.drawable.ic_star), "stelle", Modifier.size(24.dp), Gold)
+            Text("${war.theirStars}", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+        }
+        Text("Contro ${war.opponent}", color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(warLine(war, now()), color = if ((war.attacksLeft ?: 0) > 0) Gold else soft, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
 private fun Connect(onSave: (String) -> Unit) {
     var key by remember { mutableStateOf("") }
     Text("Collega guerra e trofei", style = MaterialTheme.typography.titleLarge)
@@ -118,10 +141,10 @@ private fun Connect(onSave: (String) -> Unit) {
             "3. Come indirizzo IP consentito inserisci ${Online.PROXY_IP}\n4. Copia la chiave e incollala qui",
     )
     OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("Chiave API") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-    Button({ onSave(key) }, enabled = key.isNotBlank()) { Text("Collega") }
+    Button({ onSave(key) }, Modifier.fillMaxWidth().height(56.dp), enabled = key.isNotBlank()) { Text("Collega") }
     Text(
         "La chiave resta su questo telefono e viene inviata, con i tag del giocatore e del clan, solo al proxy RoyaleAPI, " +
             "che inoltra le richieste a Supercell. Dà accesso in sola lettura a dati pubblici e puoi revocarla dal portale.",
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
     )
 }

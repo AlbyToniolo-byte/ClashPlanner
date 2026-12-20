@@ -1,18 +1,15 @@
 package it.alby.clashplanner
 
 import android.content.Context
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.time.Instant
@@ -47,91 +44,100 @@ private val RESOURCES = mapOf("Gold" to "oro", "Elixir" to "elisir", "Dark Elixi
 private fun date(seconds: Long) = DATE.format(Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()))
 
 @Composable
-fun PlanTab(village: Village, names: Names, data: GameData, settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
-    val now = remember(village, settings) { now() }
-    val jobs = remember(village, settings) { plan(village, data, settings, now) }
+fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, settings: PlanSettings, now: Long, onChange: (PlanSettings) -> Unit) {
     val heroesOut = village.timers.filter { it.endsAt > now && data[it.id]?.kind == "heroes" }
+    val slots = listOf(Slot.BUILDER, Slot.LAB, Slot.PET).filter { s -> jobs.any { it.slot == s } }
+    var chosen by rememberSaveable { mutableStateOf(Slot.BUILDER) }
+    val slot = if (chosen in slots) chosen else slots.firstOrNull()
     Columns {
-        wide {
-            Card(Modifier.padding(16.dp).fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        if (heroesOut.isEmpty()) "Guerra: nessun eroe in miglioramento"
-                        else "Guerra sconsigliata fino al ${clock(heroesOut.maxOf { it.endsAt })}: ${heroesOut.joinToString { names[it.id] }} in miglioramento",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    for (slot in listOf(Slot.BUILDER, Slot.LAB, Slot.PET)) {
-                        jobs.filter { it.slot == slot }.maxOfOrNull { it.end }?.let { Text("${slot.label}: al massimo il ${date(it)}") }
-                    }
-                    Text(
-                        "Date teoriche: suppongono risorse sempre sufficienti e nessuna pausa. Tocca un lavoro per dargli la precedenza (★).",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+        item {
+            Panel {
+                Text("Tutto al massimo entro", style = MaterialTheme.typography.titleMedium)
+                for (s in slots) Row {
+                    Text(s.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(date(jobs.filter { it.slot == s }.maxOf { it.end }), style = MaterialTheme.typography.labelLarge)
                 }
+                Text(
+                    if (slots.isEmpty()) "Non resta nulla da migliorare a questo municipio." else "Date teoriche: risorse sempre sufficienti e nessuna pausa.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-        wide {
-            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Text("Eroi insieme", Modifier.padding(top = 14.dp))
-                for (n in 0..6) FilterChip(settings.maxHeroes == n, { onChange(settings.copy(maxHeroes = n)) }, { Text("$n") })
-            }
+        item {
+            val free = heroesOut.isEmpty()
+            Entry(
+                R.drawable.ic_war, if (free) Slot.PET.tint() else MaterialTheme.colorScheme.error, if (free) "Eroi pronti per la guerra" else "Guerra sconsigliata",
+                if (free) "Nessun eroe in miglioramento" else "${heroesOut.joinToString { names[it.id] }} fino a ${clock(heroesOut.maxOf { it.endsAt })}",
+            )
         }
-        wide { PassBonus(settings, onChange) }
-        val (ready, later) = jobs.partition { it.start <= now }
-        if (ready.isNotEmpty()) {
-            wide { Header("Da avviare adesso") }
-            items(ready) { JobRow(it, now, names, settings, onChange) }
-        }
-        for (slot in listOf(Slot.BUILDER, Slot.LAB, Slot.PET)) {
+        wide { Options(settings, onChange) }
+        if (slot != null) {
+            wide { Choice(slots, slot, { it.label }) { chosen = it } }
             // Oltre i prossimi lavori il piano cambierà comunque a ogni esportazione.
-            val next = later.filter { it.slot == slot }.take(if (slot == Slot.BUILDER) 24 else 12)
-            if (next.isEmpty()) continue
-            wide { Header("${slot.label}: prossimi lavori") }
-            items(next) { JobRow(it, now, names, settings, onChange) }
+            items(jobs.filter { it.slot == slot }.take(if (slot == Slot.BUILDER) 26 else 13)) { JobRow(it, now, names, settings, onChange) }
         }
     }
 }
+
+/** Spazi non separabili: freccia e livello non restano soli a capo. */
+fun target(name: String, level: Int) = "$name\u00A0→\u00A0$level"
 
 fun price(job: Job) = "${NUMBER.format(job.cost)} ${RESOURCES[job.resource] ?: job.resource}"
 
 @Composable
 private fun JobRow(job: Job, now: Long, names: Names, settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
     val star = job.id in settings.favourites
-    ListItem(
-        modifier = Modifier.clickable {
-            onChange(settings.copy(favourites = if (star) settings.favourites - job.id else settings.favourites + job.id))
-        },
-        headlineContent = { Text((if (star) "★ " else "") + "${names[job.id]} → ${job.level}") },
-        supportingContent = {
-            val start = if (job.start <= now) "" else "${clock(job.start)} · "
-            val discount = if (job.discount > 0) " · Pass −${job.discount}%" else ""
-            // L'assistente segue sempre il laboratorio: va indicato solo a chi dare l'apprendista.
-            val helper = if (job.helped && job.slot == Slot.BUILDER) " · con apprendista" else ""
-            Text(start + price(job) + discount + helper)
-        },
-        trailingContent = { Text(remaining(job.end - job.start)) },
-    )
+    // L'assistente segue sempre il laboratorio: va indicato solo a chi dare l'apprendista.
+    val notes = listOfNotNull(if (job.discount > 0) "Pass −${job.discount}%" else null, if (job.helped && job.slot == Slot.BUILDER) "Con apprendista" else null)
+    // Il filtro dice già chi lavora: al posto del simbolo c'è la stella, e il testo ha più spazio.
+    Entry(
+        job.slot.icon, job.slot.tint(), target(names[job.id], job.level),
+        "${if (job.start <= now) "Adesso" else clock(job.start)}\n${price(job)}", remaining(job.end - job.start), notes.joinToString(" · "),
+    ) {
+        IconButton({ onChange(settings.copy(favourites = if (star) settings.favourites - job.id else settings.favourites + job.id)) }, Modifier.size(48.dp).offset(x = (-8).dp)) {
+            Icon(
+                painterResource(if (star) R.drawable.ic_star else R.drawable.ic_star_off), if (star) "Togli la precedenza" else "Dai la precedenza",
+                tint = if (star) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            )
+        }
+    }
 }
 
+/** Si cambiano di rado: chiuse mostrano solo le scelte attuali, per lasciare spazio ai lavori. */
 @Composable
-private fun PassBonus(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
+private fun Options(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
     val month = YearMonth.now()
-    Column(Modifier.padding(horizontal = 16.dp)) {
-        Text("Pass Oro: mesi in cui ce l'hai o pensi di prenderlo", Modifier.padding(top = 8.dp))
+    val pass = month in settings.passMonths
+    Panel(onClick = { open = !open }) {
+        Row {
+            Column(Modifier.weight(1f)) {
+                Text("Regole del piano", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Eroi insieme: ${settings.maxHeroes} · Pass Oro: ${if (pass) "attivo, −${settings.discount}%" else "no"}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(if (open) "Chiudi" else "Modifica", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        if (!open) return@Panel
+        Label("Eroi in miglioramento insieme, al massimo")
+        Choice((0..6).toList(), settings.maxHeroes, { "$it" }) { onChange(settings.copy(maxHeroes = it)) }
+        Label("Mesi in cui hai il Pass Oro o pensi di prenderlo")
         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
             for (m in (0L..5L).map(month::plusMonths)) {
                 val on = m in settings.passMonths
                 FilterChip(on, { onChange(settings.copy(passMonths = if (on) settings.passMonths - m else settings.passMonths + m)) }, { Text(MONTH.format(m)) })
             }
         }
-        if (month in settings.passMonths) {
-            Text("Bonus costruttori e ricerca attivo adesso")
-            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                for (p in listOf(0, 10, 15, 20)) FilterChip(settings.discount == p, { onChange(settings.copy(discount = p)) }, { Text("$p%") })
-            }
+        if (pass) {
+            Label("Bonus costruttori e ricerca attivo adesso")
+            Choice(listOf(0, 10, 15, 20), settings.discount, { "$it%" }) { onChange(settings.copy(discount = it)) }
         }
-        if (settings.passMonths.any { it > month }) {
-            Text("Mesi futuri: stima del $FULL_DISCOUNT% dal giorno $FULL_DISCOUNT_DAY.", style = MaterialTheme.typography.bodySmall)
-        }
+        if (settings.passMonths.any { it > month }) Label("Mesi futuri: stima del $FULL_DISCOUNT% dal giorno $FULL_DISCOUNT_DAY")
     }
 }
+
+@Composable
+private fun Label(text: String) =
+    Text(text, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

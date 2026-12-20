@@ -24,3 +24,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+Le icone in `app/src/main/res/drawable` (esclusi `ic_fg`, `ic_tile` e `widget_bg`) riprendono le [Material Icons](https://github.com/google/material-design-icons) di Google, licenza [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).

@@ -54,6 +54,7 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
     val choices = slots.map(::short) + if (village.sections["equipment"].isNullOrEmpty()) emptyList() else listOf(GEAR)
     var chosen by rememberSaveable { mutableStateOf(Slot.BUILDER.label) }
     val choice = if (chosen in choices) chosen else choices.firstOrNull()
+    var all by rememberSaveable(choice) { mutableStateOf(false) }
     Columns {
         item {
             Panel {
@@ -79,8 +80,13 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
         if (choice != null) wide { Choice(choices, choice, { it }) { chosen = it } }
         if (choice == GEAR) gear(village, data, names, settings, onChange)
         slots.firstOrNull { short(it) == choice }?.let { slot ->
-            // Oltre i prossimi lavori il piano cambierà comunque a ogni esportazione.
-            items(jobs.filter { it.slot == slot }.take(if (slot == Slot.BUILDER) 26 else 13)) { JobRow(it, now, names, settings, onChange) }
+            // I lavori lontani cambieranno a ogni esportazione, quindi partono nascosti. Vanno però annunciati: altrimenti sembrano dimenticati.
+            val queue = jobs.filter { it.slot == slot }
+            val first = if (slot == Slot.BUILDER) 26 else 13
+            items(if (all) queue else queue.take(first)) { JobRow(it, now, names, settings, onChange) }
+            if (queue.size > first) wide {
+                FilledTonalButton({ all = !all }) { Text(if (all) "Mostra solo i primi $first" else "Mostra tutti: altri ${queue.size - first}") }
+            }
         }
         wide { Unofficial() }
     }

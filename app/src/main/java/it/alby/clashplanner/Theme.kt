@@ -23,21 +23,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Viola dell'icona e oro: il riquadro principale resta uguale in chiaro e in scuro. */
-val Violet = Color(0xFF3B2A5C)
+/** Nero opaco e oro: il riquadro principale resta uguale in chiaro e in scuro. */
+val Ink = Color(0xFF262626)
 val Gold = Color(0xFFF5C362)
 
+// I ruoli che non si indicano prendono il viola predefinito di Material: vanno elencati tutti quelli usati dai componenti.
 private val DARK = darkColorScheme(
-    primary = Gold, onPrimary = Color(0xFF3A2800), secondaryContainer = Color(0xFF4A3A6E), onSecondaryContainer = Color(0xFFF1EAFB),
-    background = Color(0xFF14111C), onBackground = Color(0xFFEDE7F5), surface = Color(0xFF14111C), onSurface = Color(0xFFEDE7F5),
-    onSurfaceVariant = Color(0xFFB5ACC4), surfaceContainer = Color(0xFF1C1827), surfaceContainerLow = Color(0xFF211C2D),
-    surfaceContainerHighest = Color(0xFF383148), outline = Color(0xFF7B728B), outlineVariant = Color(0xFF383148), error = Color(0xFFFFB4AB),
+    primary = Gold, onPrimary = Color(0xFF3A2800), primaryContainer = Color(0xFF4A3A14), onPrimaryContainer = Color(0xFFFFE3A8), inversePrimary = Color(0xFF7A5600),
+    secondary = Color(0xFFCFCBC4), onSecondary = Color(0xFF262626), secondaryContainer = Color(0xFF3A3A3A), onSecondaryContainer = Color(0xFFF2F2F2),
+    tertiary = Color(0xFF93BDF5), onTertiary = Color(0xFF0B2748), tertiaryContainer = Color(0xFF203A5C), onTertiaryContainer = Color(0xFFD9E7FC),
+    background = Color(0xFF121212), onBackground = Color(0xFFEDEDED), surface = Color(0xFF121212), onSurface = Color(0xFFEDEDED),
+    surfaceVariant = Color(0xFF303030), onSurfaceVariant = Color(0xFFB3B3B3), surfaceTint = Color(0xFF121212),
+    inverseSurface = Color(0xFFE6E6E6), inverseOnSurface = Color(0xFF262626), surfaceDim = Color(0xFF121212), surfaceBright = Color(0xFF383838),
+    surfaceContainerLowest = Color(0xFF0D0D0D), surfaceContainerLow = Color(0xFF1E1E1E), surfaceContainer = Color(0xFF191919),
+    surfaceContainerHigh = Color(0xFF272727), surfaceContainerHighest = Color(0xFF333333),
+    outline = Color(0xFF7D7D7D), outlineVariant = Color(0xFF333333), error = Color(0xFFFFB4AB),
 )
 private val LIGHT = lightColorScheme(
-    primary = Color(0xFF5B3FA0), onPrimary = Color.White, secondaryContainer = Color(0xFFE6DCF8), onSecondaryContainer = Color(0xFF2A1B4A),
-    background = Color(0xFFF6F3FA), onBackground = Color(0xFF1E1829), surface = Color(0xFFF6F3FA), onSurface = Color(0xFF1E1829),
-    onSurfaceVariant = Color(0xFF5F576E), surfaceContainer = Color(0xFFEFEAF6), surfaceContainerLow = Color.White,
-    surfaceContainerHighest = Color(0xFFE2DBEC), outline = Color(0xFF8A8199), outlineVariant = Color(0xFFDDD5E8), error = Color(0xFFB3261E),
+    primary = Color(0xFF7A5600), onPrimary = Color.White, primaryContainer = Color(0xFFFFE3A8), onPrimaryContainer = Color(0xFF2A1D00), inversePrimary = Gold,
+    secondary = Color(0xFF5C5C5C), onSecondary = Color.White, secondaryContainer = Color(0xFFE2E2E2), onSecondaryContainer = Color(0xFF1C1C1C),
+    tertiary = Color(0xFF2C5FA8), onTertiary = Color.White, tertiaryContainer = Color(0xFFD9E7FC), onTertiaryContainer = Color(0xFF0B2748),
+    background = Color(0xFFF5F5F5), onBackground = Color(0xFF1C1C1C), surface = Color(0xFFF5F5F5), onSurface = Color(0xFF1C1C1C),
+    surfaceVariant = Color(0xFFE2E2E2), onSurfaceVariant = Color(0xFF5C5C5C), surfaceTint = Color(0xFFF5F5F5),
+    inverseSurface = Color(0xFF303030), inverseOnSurface = Color(0xFFF2F2F2), surfaceDim = Color(0xFFDADADA), surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFEDEDED),
+    surfaceContainerHigh = Color(0xFFE8E8E8), surfaceContainerHighest = Color(0xFFE0E0E0),
+    outline = Color(0xFF858585), outlineVariant = Color(0xFFD9D9D9), error = Color(0xFFB3261E),
 )
 
 /** Quattro dimensioni e due pesi in tutta l'app. "tnum" dà alle cifre la stessa larghezza, così i tempi restano allineati. */
@@ -73,10 +84,10 @@ fun Slot.tint(): Color {
     val dark = MaterialTheme.colorScheme.background.red < 0.5f
     return when (this) {
         Slot.BUILDER -> if (dark) Color(0xFFF2B15A) else Color(0xFF9A5B00)
-        Slot.LAB -> if (dark) Color(0xFFD79BF0) else Color(0xFF8A2FB0)
+        Slot.LAB -> if (dark) Color(0xFF93BDF5) else Color(0xFF2C5FA8)
         Slot.PET -> if (dark) Color(0xFF8FD694) else Color(0xFF2C7A36)
         Slot.HELPER -> if (dark) Color(0xFF7FD3D6) else Color(0xFF0E6F74)
-        Slot.BUILDER_BASE, Slot.OTHER -> if (dark) Color(0xFF93BDF5) else Color(0xFF2C5FA8)
+        Slot.BUILDER_BASE, Slot.OTHER -> if (dark) Color(0xFFC9C3B8) else Color(0xFF655F54)
     }
 }
 

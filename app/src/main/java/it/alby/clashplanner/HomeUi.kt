@@ -59,7 +59,7 @@ private fun Hero(village: Village, names: Names, now: Long) {
     val total = maxOf(village.builders(), busy)
     val next = active.firstOrNull()
     val soft = Color.White.copy(alpha = 0.75f)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Violet).padding(24.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Ink).padding(24.dp)) {
         Text(if (next == null) "Nessun miglioramento in corso" else "Prossimo a finire", color = soft, style = MaterialTheme.typography.bodyMedium)
         if (next != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -114,7 +114,7 @@ fun Welcome(onImport: () -> Unit) = Column(Modifier.fillMaxSize().padding(24.dp)
         "Nel gioco apri Impostazioni → Altre impostazioni", "In Esportazione dati tocca Copia", "Torna qui: l'importazione parte da sola",
     ).forEachIndexed { i, step ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(32.dp).background(Violet, CircleShape), Alignment.Center) { Text("${i + 1}", color = Gold, style = MaterialTheme.typography.labelLarge) }
+            Box(Modifier.size(32.dp).background(Ink, CircleShape), Alignment.Center) { Text("${i + 1}", color = Gold, style = MaterialTheme.typography.labelLarge) }
             Text(step, style = MaterialTheme.typography.bodyLarge)
         }
     }

@@ -48,7 +48,7 @@ fun LazyGridScope.war(state: OnlineState, now: Long) {
 @Composable
 private fun Score(war: War, now: Long, fighting: Boolean) {
     val soft = Color.White.copy(alpha = 0.75f)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Violet).padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Ink).padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("${war.stars}", color = Gold, style = MaterialTheme.typography.headlineMedium)
             Icon(painterResource(R.drawable.ic_star), "stelle", Modifier.size(24.dp), Gold)

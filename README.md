@@ -15,6 +15,16 @@ Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa q
 > [!NOTE]
 > App personale e non ufficiale. Non è un bot: non tocca e non legge nulla dentro il gioco.
 
+<div align="center">
+
+| In corso | Piano | Battaglie | Villaggio |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/schermate/in-corso.webp" width="200" alt="Scheda In corso: timer, costruttori liberi e lavori da avviare"> | <img src="docs/schermate/piano.webp" width="200" alt="Scheda Piano: date finali e coda dei prossimi lavori"> | <img src="docs/schermate/battaglie.webp" width="200" alt="Scheda Battaglie: guerra tra clan con attacchi e basi rimaste"> | <img src="docs/schermate/villaggio.webp" width="200" alt="Scheda Villaggio: completamento del municipio e livelli guadagnati"> |
+
+<sub>Schermate con dati inventati.</sub>
+
+</div>
+
 ## Funzioni
 
 | Scheda | Cosa mostra |
@@ -24,12 +34,22 @@ Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa q
 | **Battaglie** | Facoltativa, richiede una chiave API. Guerra e lega tra clan con stelle, distruzione, attacchi rimasti e basi da attaccare. Classificata con zona di promozione o retrocessione, statistiche e settimane precedenti. Con la chiave si aggiornano anche i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti. |
 | **Villaggio** | Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. |
 
+Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il contenuto si dispone su due colonne.
+
+<div align="center">
+<img src="docs/schermate/pieghevole.webp" width="600" alt="Scheda In corso su un pieghevole aperto, con due colonne">
+</div>
+
 ### Fuori dall'app
 
 - **Avvisi** quando finisce un miglioramento e quando un aiutante è disponibile. Con la chiave API, anche quando restano attacchi da fare in guerra o in classificata prima della scadenza.
 - **Widget 4x2**: costruttori liberi, prossime scadenze e mossa successiva.
 - **Riquadro rapido** «Importa villaggio»: importa senza aprire l'app.
 - **Importazione automatica**, facoltativa: all'uscita dal gioco legge l'esportazione appena copiata. Legge solo ciò che è stato copiato durante il gioco.
+
+<div align="center">
+<img src="docs/schermate/widget.webp" width="370" alt="Widget con costruttori liberi, prossime scadenze e mossa successiva">
+</div>
 
 ### Come ragiona il piano
 

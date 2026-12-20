@@ -1,18 +1,106 @@
+<div align="center">
+
+<img src="docs/logo.svg" width="120" alt="Icona di Clash Planner">
+
 # Clash Planner
-App Android personale: importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa quando finiscono e pianifica i lavori successivi.
 
-- Nel gioco: Impostazioni → Altre impostazioni → Esportazione dati → Copia.
-- Poi riquadro rapido «Importa villaggio», oppure apri l'app.
-- Widget 4x2: costruttori liberi, prossime scadenze e mossa successiva.
-- Importazione automatica facoltativa: all'uscita dal gioco legge l'esportazione appena copiata. Non tocca e non legge nulla dentro il gioco.
-- Con la chiave API aggiorna da sola i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti.
-- Villaggio → Link esercito: incolla un link «Copia esercito», lo salva con un nome e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello.
-- Compilazione: `bash build.sh` (Git Bash). Dati di gioco: `node tools/gamedata.mjs`. Icone: `node tools/icons.mjs`.
+Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa quando finiscono e pianifica i lavori successivi.
 
-Il villaggio importato resta sul telefono. Guerra e trofei sono facoltativi: con una tua chiave API, l'app invia chiave e tag di giocatore e clan al [proxy RoyaleAPI](https://docs.royaleapi.com/proxy.html), che li inoltra all'API ufficiale. Senza chiave non si collega a Internet.
-Nomi, costi e durate da [clashy.py](https://github.com/ClashKingInc/clashy.py) di ClashKing (MIT, vedi [THIRD_PARTY.md](THIRD_PARTY.md)).
-Installazione e aggiornamenti: APK nelle [release](https://github.com/AlbyToniolo-byte/ClashPlanner/releases), anche tramite [Obtainium](https://github.com/ImranR98/Obtainium). Serve Android 13 o successivo.
+[![Ultima release](https://img.shields.io/github/v/release/AlbyToniolo-byte/ClashPlanner?style=flat-square&color=1E86E5)](https://github.com/AlbyToniolo-byte/ClashPlanner/releases/latest) [![Android 13+](https://img.shields.io/badge/Android-13%2B-1E86E5?style=flat-square)](#installazione) [![Kotlin con Jetpack Compose](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-F0A014?style=flat-square)](#sviluppo)
 
-This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy.
+[Funzioni](#funzioni) · [Installazione](#installazione) · [Primo avvio](#primo-avvio) · [Privacy](#privacy) · [Sviluppo](#sviluppo)
 
-This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy.
+</div>
+
+> [!NOTE]
+> App personale e non ufficiale. Non è un bot: non tocca e non legge nulla dentro il gioco.
+
+## Funzioni
+
+| Scheda | Cosa mostra |
+|---|---|
+| **In corso** | Il prossimo miglioramento a finire, i costruttori liberi, i lavori da avviare adesso e i timer di costruttori, laboratorio, casa degli animali, base del costruttore e aiutanti. |
+| **Piano** | La coda dei prossimi lavori di costruttori, laboratorio e animali, con costo, durata e data in cui tutto sarà al massimo per il municipio attuale. Mostra anche gli equipaggiamenti e sconsiglia la guerra se un eroe è in miglioramento. |
+| **Battaglie** | Facoltativa, richiede una chiave API. Guerra e lega tra clan con stelle, distruzione, attacchi rimasti e basi da attaccare. Classificata con zona di promozione o retrocessione, statistiche e settimane precedenti. Con la chiave si aggiornano anche i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti. |
+| **Villaggio** | Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. |
+
+### Fuori dall'app
+
+- **Avvisi** quando finisce un miglioramento e quando un aiutante è disponibile. Con la chiave API, anche quando restano attacchi da fare in guerra o in classificata prima della scadenza.
+- **Widget 4x2**: costruttori liberi, prossime scadenze e mossa successiva.
+- **Riquadro rapido** «Importa villaggio»: importa senza aprire l'app.
+- **Importazione automatica**, facoltativa: all'uscita dal gioco legge l'esportazione appena copiata. Legge solo ciò che è stato copiato durante il gioco.
+
+### Come ragiona il piano
+
+- **Costruttori**: prima edifici dell'esercito, poi eroi, depositi, difese, infine trappole e collettori.
+- **Laboratorio e animali**: prima ciò che compare negli eserciti salvati, poi i potenziamenti più rapidi.
+- **Stella**: mette un elemento davanti agli altri.
+- **Regole modificabili**: numero massimo di eroi in miglioramento insieme (predefinito 2), mesi con Pass Oro e relativo sconto.
+- **Aiutanti**: le durate tengono conto di apprendista e assistente.
+
+> [!IMPORTANT]
+> Le date sono teoriche, perché il piano suppone risorse sempre sufficienti e nessuna pausa. Sono esclusi municipio, mura, edifici non ancora costruiti e Base del costruttore. I giorni in cui lo sconto del Pass Oro sale sono stimati.
+
+## Installazione
+
+Serve Android 13 o successivo. Puoi scegliere tra due modi:
+
+- Scarica `ClashPlanner.apk` dall'[ultima release](https://github.com/AlbyToniolo-byte/ClashPlanner/releases/latest).
+- Aggiungi `https://github.com/AlbyToniolo-byte/ClashPlanner` a [Obtainium](https://github.com/ImranR98/Obtainium), che trova da solo gli aggiornamenti.
+
+## Primo avvio
+
+1. Nel gioco vai su **Impostazioni → Altre impostazioni → Esportazione dati** e tocca **Copia**.
+2. Apri Clash Planner: l'importazione parte da sola. In alternativa usa il riquadro rapido «Importa villaggio».
+3. Dopo ogni nuovo lavoro avviato nel gioco, esporta di nuovo.
+
+<details>
+<summary>Importazione automatica (facoltativa)</summary>
+
+Nella scheda **In corso** attiva «Importa quando esco dal gioco» e concedi i due permessi richiesti: accesso ai dati di utilizzo (per capire quando esci dal gioco) e mostra sopra altre app (per leggere gli appunti, che Android consente solo a chi è in primo piano). Nel gioco basta poi toccare **Copia**.
+
+</details>
+
+<details>
+<summary>Guerra, trofei e livelli automatici (facoltativi)</summary>
+
+Nella scheda **Battaglie** serve una chiave API personale:
+
+1. Accedi a https://developer.clashofclans.com e crea una nuova chiave dal tuo account.
+2. Come indirizzo IP consentito inserisci `45.79.218.79` (quello del proxy RoyaleAPI).
+3. Copia la chiave e incollala nell'app.
+
+</details>
+
+## Privacy
+
+| Dato | Dove va |
+|---|---|
+| Villaggio importato | Resta sul telefono. |
+| Chiave API, tag di giocatore e clan (solo se colleghi la chiave) | [Proxy RoyaleAPI](https://docs.royaleapi.com/proxy.html), che li inoltra all'API ufficiale di Supercell. |
+
+- Senza chiave API l'app non si collega a Internet.
+- La chiave si rimuove dall'app e si revoca dal portale di Supercell.
+- L'app non tocca e non legge nulla dentro il gioco. L'importazione automatica guarda solo quale app è aperta e legge solo ciò che è stato copiato durante il gioco.
+
+## Sviluppo
+
+- Kotlin e Jetpack Compose (Material 3), `compileSdk` 36, `minSdk` 33.
+- Servono JDK 21 e Android SDK 36. Su Windows i comandi vanno eseguiti in Git Bash.
+
+| Comando | Cosa fa |
+|---|---|
+| `bash build.sh` | Esegue test, lint e APK. Senza la chiave di firma l'APK resta non firmato in `app/build/outputs/apk/release/`. |
+| `node tools/gamedata.mjs` | Rigenera nomi, costi e durate di gioco. |
+| `node tools/icons.mjs` | Riscarica le icone di gioco. Va eseguito dopo `gamedata.mjs`. |
+
+Gli script Node richiedono `gh` (GitHub CLI) autenticato.
+
+## Crediti e note legali
+
+- Nomi, costi e durate da [clashy.py](https://github.com/ClashKingInc/clashy.py) di ClashKing, licenza MIT.
+- Immagini di gioco di Supercell, copiate senza modifiche da [ClashKingAssets](https://github.com/ClashKingInc/ClashKingAssets).
+- Dettagli e altre fonti in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+<sub>This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy.</sub>

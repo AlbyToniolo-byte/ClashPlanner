@@ -69,7 +69,7 @@ private val WHEN = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ITALIA
 fun clock(seconds: Long) = WHEN.format(Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()))
 
 private enum class Page(val label: String, val icon: Int) {
-    HOME("In corso", R.drawable.ic_clock), PLAN("Piano", R.drawable.ic_plan), WAR("Guerra", R.drawable.ic_war), VILLAGE("Villaggio", R.drawable.ic_home)
+    HOME("In corso", R.drawable.ic_clock), PLAN("Piano", R.drawable.ic_plan), WAR("Battaglie", R.drawable.ic_war), VILLAGE("Villaggio", R.drawable.ic_home)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

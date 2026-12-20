@@ -3,6 +3,7 @@ package it.alby.clashplanner
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -76,10 +77,11 @@ fun OnlineTab(now: Long, onLevels: () -> Unit) {
     Columns {
         if (error.isNotEmpty()) wide { Text(error, color = MaterialTheme.colorScheme.error) }
         // Una guerra in corso scade prima della settimana classificata, quindi sta in cima.
-        if (s?.war != null) wide { WarPanel(s) }
+        if (s?.war != null) war(s)
         if (s != null) {
+            wide { Header("Classificata") }
             ranked(s.ranked, leagues, now)
-            if (s.war == null) wide { WarPanel(s) }
+            if (s.war == null) war(s)
         }
         wide {
             Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -105,6 +107,11 @@ fun OnlineTab(now: Long, onLevels: () -> Unit) {
     }
 }
 
+private fun LazyGridScope.war(state: OnlineState) {
+    wide { Header(if (state.war?.league == true) "Lega tra clan" else "Guerra tra clan") }
+    wide { WarPanel(state) }
+}
+
 @Composable
 private fun WarPanel(state: OnlineState) {
     val war = state.war ?: return Entry(
@@ -113,7 +120,6 @@ private fun WarPanel(state: OnlineState) {
     )
     val soft = Color.White.copy(alpha = 0.75f)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Violet).padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-        Text(if (war.league) "Lega tra clan" else "Guerra tra clan", color = soft, style = MaterialTheme.typography.bodyMedium)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("${war.stars}", color = Gold, style = MaterialTheme.typography.headlineMedium)
             Icon(painterResource(R.drawable.ic_star), "stelle", Modifier.size(24.dp), Gold)

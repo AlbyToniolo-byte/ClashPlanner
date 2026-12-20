@@ -11,6 +11,8 @@ const data = JSON.parse(gh('repos/ClashKingInc/clashy.py/contents/coc/static/sta
 const clean = (s) => s.toLowerCase().replaceAll(' ', '_').replace(/[.?’]|\\q/g, '');
 const level = (p) => Number(p.match(/level_(\d+)/)?.[1] ?? 0);
 
+// ClashKingAssets ha solo il vecchio stemma viola delle Leggende: quello attuale, uguale per tutte e tre, è l'iconUrls di /leaguetiers.
+const LEGEND = 'https://api-assets.clashofclans.com/leaguetiers/326/BvEu_UE53UzADvTRiU9AdyOrlvb1RqvBmMau_uX6xm0.png';
 const wanted = {};
 for (const kind of ['buildings', 'traps', 'troops', 'spells', 'heroes', 'pets', 'equipment', 'guardians', 'helpers', 'league_tiers']) {
   for (const o of data[kind]) {
@@ -21,7 +23,7 @@ for (const kind of ['buildings', 'traps', 'troops', 'spells', 'heroes', 'pets', 
     // Edifici e trappole hanno un'immagine per livello: vale quella del livello più alto, la più riconoscibile.
     const found = paths.filter((p) => p.startsWith(`${base}/level_`)).sort((a, b) => level(b) - level(a))[0]
       ?? [`${base}/icon.webp`, `${base}.webp`, `${base}.png`].find((p) => paths.includes(p));
-    const legend = o._id === 105000034 ? 'assets/icons/Icon_HV_League_Legend_3_Border.png' : undefined; // le altre Leggende non ci sono
+    const legend = o._id >= 105000034 && o._id <= 105000036 ? LEGEND : undefined;
     if (found ?? legend) wanted[o._id] = found ?? legend; else console.warn('senza icona:', o._id, o.name);
   }
 }
@@ -33,7 +35,7 @@ let bytes = 0;
 await Promise.all(Array.from({ length: 16 }, async () => {
   for (let next; (next = queue.pop());) {
     const [id, path] = next;
-    const reply = await fetch(`https://raw.githubusercontent.com/${assets}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`);
+    const reply = await fetch(path === LEGEND ? path : `https://raw.githubusercontent.com/${assets}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`);
     if (!reply.ok) throw new Error(`${reply.status} ${path}`);
     const body = Buffer.from(await reply.arrayBuffer());
     bytes += body.length;

@@ -41,6 +41,13 @@ fun gearPlan(village: Village, data: GameData, favourites: Set<Int>): List<GearJ
 fun LazyGridScope.gear(village: Village, data: GameData, names: Names, settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
     val jobs = gearPlan(village, data, settings.favourites)
     val mine = jobs.filter { it.id in settings.favourites }
+    if (village.sections["equipment"].orEmpty().isNotEmpty()) wide {
+        Panel {
+            val done = completion(village, data).last()
+            Line("Completamento per il tuo municipio", percent(done))
+            Bar(done / 1000f)
+        }
+    }
     wide {
         Panel {
             Text(

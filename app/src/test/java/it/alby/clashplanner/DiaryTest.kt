@@ -47,6 +47,16 @@ class DiaryTest {
         assertEquals((steps.dropLast(1).sumOf { it.seconds } * 1000 / steps.sumOf { it.seconds }).toInt(), at(steps.last().level - 1))
     }
 
+    @Test fun `completamento degli equipaggiamenti sui minerali lucenti`() {
+        val at = { level: Int -> completion(village("#A", "buildings" to listOf(Item(1000001, 19, 1)), "equipment" to listOf(Item(90000015, level, 1))), data).last() }
+        val steps = data.gear[90000015]!!.steps
+        assertEquals(0, at(1))
+        assertEquals(1000, at(27))
+        assertEquals((steps.filter { it.level <= 20 }.sumOf { it.cost.shiny } * 1000 / steps.sumOf { it.cost.shiny }).toInt(), at(20))
+        // Al municipio 10 il massimo è 15: conta solo ciò che si può fare ora.
+        assertEquals(1000, completion(village("#A", "buildings" to listOf(Item(1000001, 10, 1)), "equipment" to listOf(Item(90000015, 15, 1))), data).last())
+    }
+
     @Test fun `equipaggiamenti entro il livello del fabbro, preferiti per primi`() {
         val v = village("#A", "buildings" to listOf(Item(1000001, 19, 1), Item(1000070, 5, 1)), "equipment" to listOf(Item(90000015, 13, 1), Item(90000000, 14, 1), Item(90000002, 15, 1)))
         val jobs = gearPlan(v, data, setOf(90000015))

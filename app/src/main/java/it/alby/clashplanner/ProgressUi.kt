@@ -20,7 +20,7 @@ import java.util.Locale
 private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ITALIAN)
 private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN)
 private fun date(seconds: Long): LocalDate = Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()).toLocalDate()
-private fun percent(thousandths: Int) = String.format(Locale.ITALIAN, "%.1f%%", thousandths / 10f)
+fun percent(thousandths: Int) = String.format(Locale.ITALIAN, "%.1f%%", thousandths / 10f)
 
 fun LazyGridScope.progress(village: Village, data: GameData, names: Names, diary: Diary?, ranked: Ranked?, leagues: Leagues) {
     item { Completion(village, data, diary) }
@@ -37,13 +37,14 @@ private fun Completion(village: Village, data: GameData, diary: Diary?) = Panel 
     val done = completion(village, data)
     val today = LocalDate.now().toEpochDay()
     val before = diary?.comparison(today)
-    LANES.forEachIndexed { i, slot ->
-        Line(slot.label, percent(done[i]))
+    val labels = LANES.map { it.label } + if (village.sections["equipment"].isNullOrEmpty()) emptyList() else listOf("Equipaggiamenti")
+    labels.forEachIndexed { i, label ->
+        Line(label, percent(done[i]))
         Bar(done[i] / 1000f)
-        val change = before?.let { done[i] - it.done[i] } ?: 0
+        val change = before?.done?.getOrNull(i)?.let { done[i] - it } ?: 0
         if (before != null && change != 0) Soft("${if (change > 0) "+" else "−"}${percent(Math.abs(change))} dal ${DAY.format(LocalDate.ofEpochDay(before.day))}")
     }
-    Soft("Calcolato sui tempi di miglioramento, mura escluse.")
+    Soft("Calcolato sui tempi di miglioramento, mura escluse. Per gli equipaggiamenti valgono i minerali lucenti.")
 }
 
 @Composable
@@ -96,7 +97,7 @@ private fun Trophies(history: List<Week>, leagues: Leagues) = Panel {
 }
 
 @Composable
-private fun Line(label: String, value: String) = Row {
+fun Line(label: String, value: String) = Row {
     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
     Text(value, style = MaterialTheme.typography.labelLarge)
 }

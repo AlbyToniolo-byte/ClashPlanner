@@ -11,7 +11,7 @@ const val WALL = 1000010
 /** [count] pezzi arrivati al livello [level], per [steps] livelli guadagnati in tutto. */
 data class Gain(val at: Long, val id: Int, val level: Int, val count: Int, val steps: Int)
 
-/** Percentuali di completamento di un giorno, in millesimi, nell'ordine di [LANES]. */
+/** Percentuali di completamento di un giorno, in millesimi: [LANES] e poi equipaggiamenti, assenti nei giorni registrati prima della 0.9.0. */
 data class Point(val day: Long, val done: List<Int>)
 
 data class Diary(val tag: String, val since: Long, val levels: Map<Int, List<Int>>, val gains: List<Gain> = emptyList(), val points: List<Point> = emptyList())
@@ -19,8 +19,9 @@ data class Diary(val tag: String, val since: Long, val levels: Map<Int, List<Int
 val LANES = listOf(Slot.BUILDER, Slot.LAB, Slot.PET)
 
 /**
- * Parte già fatta del lavoro possibile a questo municipio, in millesimi e per [LANES]. Pesa i tempi, non i livelli:
+ * Parte già fatta del lavoro possibile a questo municipio, in millesimi per [LANES] e infine per gli equipaggiamenti. Pesa i tempi, non i livelli:
  * gli ultimi livelli durano giorni e i primi minuti, quindi contarli allo stesso modo darebbe una percentuale troppo alta.
+ * Gli equipaggiamenti non hanno tempi: valgono i minerali lucenti, gli unici richiesti a ogni livello.
  */
 fun completion(village: Village, data: GameData): List<Int> {
     val townHall = village.sections["buildings"]?.firstOrNull { it.id == TOWN_HALL }?.level ?: 0
@@ -35,7 +36,14 @@ fun completion(village: Village, data: GameData): List<Int> {
             if (s.level <= item.level) done[lane] += s.seconds * item.count
         }
     }
-    return LANES.indices.map { if (total[it] == 0L) 1000 else (done[it] * 1000 / total[it]).toInt() }
+    var ores = 0L
+    var allOres = 0L
+    for (item in village.sections["equipment"].orEmpty()) for (s in data.gear[item.id]?.steps.orEmpty()) if (s.townHall <= townHall || s.level <= item.level) {
+        allOres += s.cost.shiny
+        if (s.level <= item.level) ores += s.cost.shiny
+    }
+    fun share(done: Long, total: Long) = if (total == 0L) 1000 else (done * 1000 / total).toInt()
+    return LANES.indices.map { share(done[it], total[it]) } + share(ores, allOres)
 }
 
 /** La prima lettura fa solo da riferimento; le successive registrano ciò che è salito. */

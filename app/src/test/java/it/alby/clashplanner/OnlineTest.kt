@@ -38,8 +38,37 @@ class OnlineTest {
 
     @Test fun `guerra normale con un attacco rimasto`() {
         val s = fetch("/players/%23ME" to player(), "/clans/%23OURS/currentwar" to war("inWar"))
-        assertEquals(War(false, "inWar", "Loro", 12, 9, 1796590941, 1796677341, 1), s.war)
-        assertEquals(1796677341 - WAR_NOTICE, s.war!!.noticeAt())
+        assertEquals(War(false, "inWar", "Loro", 12, 9, 1796590941, 1796677341, 1), s.war!!.copy(ours = emptyList()))
+        assertEquals(1796677341 - WAR_NOTICE, s.war.noticeAt())
+    }
+
+    @Test fun `dettaglio della guerra`() {
+        fun hit(by: String, on: String, stars: Int, percent: Int) = """{"attackerTag":"$by","defenderTag":"$on","stars":$stars,"destructionPercentage":$percent}"""
+        fun member(tag: String, position: Int, hall: Int, vararg hits: String) = """{"tag":"$tag","name":"$tag","mapPosition":$position,"townhallLevel":$hall,"attacks":[${hits.joinToString()}]}"""
+        // Membri in disordine e posizioni con salti, come nella lega tra clan.
+        val us = listOf(
+            member("#ME", 7, 17, hit("#ME", "#T2", 2, 80)),
+            member("#U1", 2, 18, hit("#U1", "#T1", 1, 60), hit("#U1", "#T2", 2, 91)), member("#U3", 9, 16, hit("#U3", "#T4", 3, 100)),
+        )
+        val them = listOf(member("#T1", 1, 18), member("#T2", 3, 17), member("#T3", 4, 17), member("#T4", 8, 16, hit("#T4", "#U3", 3, 100)), member("#T5", 12, 15))
+        val json = JSONObject("""{"state":"inWar","attacksPerMember":2,"startTime":"20261206T210221.000Z","endTime":"20261207T210221.000Z",
+            "clan":{"tag":"#OURS","stars":6,"destructionPercentage":50.2,"members":$us},"opponent":{"tag":"#THEM","stars":3,"destructionPercentage":33.3,"members":$them}}""")
+        val w = parseWar(json, "#OURS", me, false)!!
+        assertEquals(listOf("#U1" to 0, "#ME" to 1, "#U3" to 1), w.ours.map { it.name to it.left })
+        assertEquals(1, w.attacksLeft)
+        assertEquals(9, w.theirLeft)
+        assertEquals(listOf(Hit(2, 2, 80)), w.hits)
+        assertEquals(Base(2, "#T2", 17, 2, 91, true), w.bases[1]) // vale l'attacco migliore, anche se non è mio
+        // Prima le basi alla mia portata; poi quella già attaccata da me e quella con municipio più alto.
+        assertEquals(listOf("#T3", "#T5", "#T1", "#T2"), w.targets().map { it.name })
+        // Senza attacchi da fare non c'è nulla da consigliare: resta l'ordine della mappa.
+        assertEquals(listOf("#T1", "#T2", "#T3", "#T5"), w.copy(ours = emptyList()).targets().map { it.name })
+        assertEquals(w, warOf(JSONObject(w.toJson().toString())))
+    }
+
+    @Test fun `i dati salvati dalla versione precedente restano leggibili`() {
+        val old = JSONObject("""{"league":false,"state":"inWar","opponent":"Loro","stars":1,"theirs":2,"start":3,"end":4,"left":1}""")
+        assertEquals(War(false, "inWar", "Loro", 1, 2, 3, 4, 1), warOf(old))
     }
 
     @Test fun `nessun avviso se gli attacchi sono finiti o non partecipi`() {
@@ -58,7 +87,7 @@ class OnlineTest {
             "/clanwarleagues/wars/%23W2" to war("inWar", ours = "opponent", attacks = 0, per = ""),
             "/clanwarleagues/wars/%23W3" to war("preparation", attacks = 0, per = ""),
         )
-        assertEquals(War(true, "inWar", "Loro", 12, 9, 1796590941, 1796677341, 1), s.war)
+        assertEquals(War(true, "inWar", "Loro", 12, 9, 1796590941, 1796677341, 1), s.war!!.copy(ours = emptyList()))
     }
 
     @Test fun `registro privato non blocca i trofei`() {

@@ -1,22 +1,14 @@
 package it.alby.clashplanner
 
 import android.content.Context
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,14 +23,6 @@ class Leagues(context: Context) {
     /** Percentuali del gruppo che salgono e scendono; null dove valgono regole diverse. */
     fun promote(id: Int) = json.optJSONObject("$id")?.let { if (it.has("promote")) it.getInt("promote") else null }
     fun demote(id: Int) = json.optJSONObject("$id")?.let { if (it.has("demote")) it.getInt("demote") else null }
-}
-
-fun warLine(war: War, now: Long): String = when {
-    war.end in 1..now -> "Guerra finita: in attesa di aggiornamento"
-    war.attacksLeft == null -> "Non partecipi a questa guerra"
-    war.state == "preparation" && war.start > now -> "Preparazione: attacchi dal ${clock(war.start)}"
-    war.attacksLeft == 0 -> "Attacchi fatti"
-    else -> "${if (war.attacksLeft == 1) "1 attacco" else "${war.attacksLeft} attacchi"} da fare entro ${clock(war.end)}"
 }
 
 @Composable
@@ -77,11 +61,11 @@ fun OnlineTab(now: Long, onLevels: () -> Unit) {
     Columns {
         if (error.isNotEmpty()) wide { Text(error, color = MaterialTheme.colorScheme.error) }
         // Una guerra in corso scade prima della settimana classificata, quindi sta in cima.
-        if (s?.war != null) war(s)
+        if (s?.war != null) war(s, now)
         if (s != null) {
             wide { Header("Classificata") }
             ranked(s.ranked, leagues, now)
-            if (s.war == null) war(s)
+            if (s.war == null) war(s, now)
         }
         wide {
             Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -104,29 +88,6 @@ fun OnlineTab(now: Long, onLevels: () -> Unit) {
             )
         }
         wide { Unofficial() }
-    }
-}
-
-private fun LazyGridScope.war(state: OnlineState) {
-    wide { Header(if (state.war?.league == true) "Lega tra clan" else "Guerra tra clan") }
-    wide { WarPanel(state) }
-}
-
-@Composable
-private fun WarPanel(state: OnlineState) {
-    val war = state.war ?: return Entry(
-        R.drawable.ic_war, MaterialTheme.colorScheme.onSurfaceVariant, if (state.warPrivate) "Guerra non disponibile" else "Nessuna guerra in corso",
-        if (state.warPrivate) "Il registro guerre del clan è privato. Un capo può renderlo pubblico." else "Quando il clan ne inizia una, la vedi qui.",
-    )
-    val soft = Color.White.copy(alpha = 0.75f)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Violet).padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("${war.stars}", color = Gold, style = MaterialTheme.typography.headlineMedium)
-            Icon(painterResource(R.drawable.ic_star), "stelle", Modifier.size(24.dp), Gold)
-            Text("${war.theirStars}", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-        }
-        Text("Contro ${war.opponent}", color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(warLine(war, now()), color = if ((war.attacksLeft ?: 0) > 0) Gold else soft, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 

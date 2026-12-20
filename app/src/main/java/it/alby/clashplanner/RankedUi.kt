@@ -118,7 +118,7 @@ private fun Battles(title: String, log: List<Battle>) {
                 Soft(clock(b.at))
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("★".repeat(b.stars) + "☆".repeat((3 - b.stars).coerceAtLeast(0)), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                Text(starRow(b.stars), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
                 Soft("${b.percent}%")
             }
             Text(signed(b.trophies), Modifier.widthIn(min = 40.dp), style = MaterialTheme.typography.titleMedium, softWrap = false)
@@ -142,8 +142,10 @@ private fun History(weeks: List<Week>, leagues: Leagues) = Panel {
     }
 }
 
+fun starRow(stars: Int) = "★".repeat(stars) + "☆".repeat((3 - stars).coerceAtLeast(0))
+
 @Composable
-private fun Title(text: String, action: String, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+fun Title(text: String, action: String, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
     TextButton(onClick) { Text(action) }
 }

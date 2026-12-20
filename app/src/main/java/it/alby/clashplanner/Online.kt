@@ -21,8 +21,26 @@ import kotlin.concurrent.thread
 /** [attacksLeft] è null se non partecipi. Con [state] "preparation" gli attacchi non sono ancora aperti. */
 data class War(
     val league: Boolean, val state: String, val opponent: String, val stars: Int, val theirStars: Int,
-    val start: Long, val end: Long, val attacksLeft: Int?,
+    val start: Long, val end: Long, val attacksLeft: Int?, val percent: Double = 0.0, val theirPercent: Double = 0.0, val theirLeft: Int = 0,
+    val ours: List<Fighter> = emptyList(), val bases: List<Base> = emptyList(), val hits: List<Hit> = emptyList(),
 )
+
+data class Fighter(val position: Int, val name: String, val townHall: Int, val left: Int, val me: Boolean)
+
+/** Base avversaria con il nostro attacco migliore; [mine] se l'ho già attaccata: in una guerra non si può rifarlo. */
+data class Base(val position: Int, val name: String, val townHall: Int, val stars: Int, val percent: Int, val mine: Boolean)
+
+/** Un mio attacco contro la base in [position]. */
+data class Hit(val position: Int, val stars: Int, val percent: Int)
+
+fun Fighter.canTake(base: Base) = !base.mine && base.townHall <= townHall
+
+/** Basi senza tre stelle. Se mi restano attacchi, prima quelle alla mia portata, poi dove ci sono più stelle da prendere e più vicine a me. */
+fun War.targets(): List<Base> {
+    val open = bases.filter { it.stars < 3 }
+    val me = ours.firstOrNull { it.me }?.takeIf { it.left > 0 } ?: return open
+    return open.sortedWith(compareBy({ !me.canTake(it) }, { it.stars }, { Math.abs(it.position - me.position) }))
+}
 
 data class Battle(val opponent: String, val stars: Int, val percent: Int, val trophies: Int, val at: Long)
 data class Rival(val name: String, val trophies: Int, val me: Boolean)
@@ -105,12 +123,25 @@ fun parseWar(json: JSONObject, clanTag: String, playerTag: String, league: Boole
     if (index < 0) return null
     val ours = sides[index]!!
     val theirs = sides[1 - index] ?: return null
-    val me = ours.optJSONArray("members").objects().firstOrNull { it.optString("tag") == playerTag }
+    // Nella lega tra clan mapPosition è la posizione nella rosa, con dei salti: conta solo l'ordine.
+    val us = ours.optJSONArray("members").objects().sortedBy { it.optInt("mapPosition") }
+    val them = theirs.optJSONArray("members").objects().sortedBy { it.optInt("mapPosition") }
     val allowed = json.optInt("attacksPerMember", 1) // assente nella lega tra clan, dove l'attacco è uno
+    fun left(m: JSONObject) = (allowed - m.optJSONArray("attacks").objects().size).coerceAtLeast(0)
+    val fighters = us.mapIndexed { i, m -> Fighter(i + 1, m.optString("name"), m.optInt("townhallLevel"), left(m), m.optString("tag") == playerTag) }
+    val attacks = us.flatMap { it.optJSONArray("attacks").objects() }
+    val byMe = attacks.filter { it.optString("attackerTag") == playerTag }
+    val bases = them.mapIndexed { i, m ->
+        val tag = m.optString("tag")
+        val best = attacks.filter { it.optString("defenderTag") == tag }.maxWithOrNull(compareBy({ it.optInt("stars") }, { it.optInt("destructionPercentage") }))
+        Base(i + 1, m.optString("name"), m.optInt("townhallLevel"), best?.optInt("stars") ?: 0, best?.optInt("destructionPercentage") ?: 0, byMe.any { it.optString("defenderTag") == tag })
+    }
+    val hits = byMe.map { a -> Hit(1 + them.indexOfFirst { it.optString("tag") == a.optString("defenderTag") }, a.optInt("stars"), a.optInt("destructionPercentage")) }
     return War(
         league, state, theirs.optString("name"), ours.optInt("stars"), theirs.optInt("stars"),
-        json.time("startTime"), json.time("endTime"),
-        me?.let { (allowed - it.optJSONArray("attacks").objects().size).coerceAtLeast(0) },
+        json.time("startTime"), json.time("endTime"), fighters.firstOrNull { it.me }?.left,
+        ours.optDouble("destructionPercentage", 0.0), theirs.optDouble("destructionPercentage", 0.0), them.sumOf(::left),
+        fighters, bases, hits,
     )
 }
 
@@ -191,7 +222,8 @@ private fun leagueWar(clan: String, tag: String, enc: (String) -> String, get: (
 }
 
 private fun <T> List<T>.json(fields: (T) -> List<Any>) = JSONArray().also { out -> forEach { out.put(JSONArray(fields(it))) } }
-private fun <T> JSONObject.list(key: String, read: (JSONArray) -> T) = getJSONArray(key).let { a -> (0 until a.length()).map { read(a.getJSONArray(it)) } }
+private fun <T> JSONObject.list(key: String, read: (JSONArray) -> T) = 
+    optJSONArray(key)?.let { a -> (0 until a.length()).map { read(a.getJSONArray(it)) } }.orEmpty() // un elenco nuovo manca nei dati salvati dalla versione precedente
 
 fun Ranked.toJson(): JSONObject {
     fun battles(log: List<Battle>) = log.json { listOf(it.opponent, it.stars, it.percent, it.trophies, it.at) }
@@ -211,6 +243,22 @@ fun rankedOf(o: JSONObject): Ranked {
     )
 }
 
+/** put con null elimina il campo: al ricaricamento torna null. */
+fun War.toJson(): JSONObject = JSONObject().put("league", league).put("state", state).put("opponent", opponent).put("stars", stars)
+    .put("theirs", theirStars).put("start", start).put("end", end).put("left", attacksLeft)
+    .put("percent", percent).put("theirPercent", theirPercent).put("theirLeft", theirLeft)
+    .put("ours", ours.json { listOf(it.position, it.name, it.townHall, it.left, it.me) })
+    .put("bases", bases.json { listOf(it.position, it.name, it.townHall, it.stars, it.percent, it.mine) })
+    .put("hits", hits.json { listOf(it.position, it.stars, it.percent) })
+
+fun warOf(o: JSONObject) = War(
+    o.getBoolean("league"), o.getString("state"), o.getString("opponent"), o.getInt("stars"), o.getInt("theirs"), o.getLong("start"), o.getLong("end"),
+    if (o.has("left")) o.getInt("left") else null, o.optDouble("percent", 0.0), o.optDouble("theirPercent", 0.0), o.optInt("theirLeft"),
+    o.list("ours") { Fighter(it.getInt(0), it.getString(1), it.getInt(2), it.getInt(3), it.getBoolean(4)) },
+    o.list("bases") { Base(it.getInt(0), it.getString(1), it.getInt(2), it.getInt(3), it.getInt(4), it.getBoolean(5)) },
+    o.list("hits") { Hit(it.getInt(0), it.getInt(1), it.getInt(2)) },
+)
+
 class OnlineStore(context: Context) {
     private val prefs = context.getSharedPreferences("online", Context.MODE_PRIVATE)
     val key get() = prefs.getString("key", "").orEmpty()
@@ -221,11 +269,7 @@ class OnlineStore(context: Context) {
 
     fun load(): OnlineState? = runCatching {
         val o = JSONObject(prefs.getString("state", null) ?: return null)
-        fun JSONObject.int(k: String) = if (has(k)) getInt(k) else null
-        val war = o.optJSONObject("war")?.let {
-            War(it.getBoolean("league"), it.getString("state"), it.getString("opponent"), it.getInt("stars"), it.getInt("theirs"), it.getLong("start"), it.getLong("end"), it.int("left"))
-        }
-        OnlineState(rankedOf(o.getJSONObject("ranked")), war, o.getBoolean("private"), o.getLong("at"))
+        OnlineState(rankedOf(o.getJSONObject("ranked")), o.optJSONObject("war")?.let(::warOf), o.getBoolean("private"), o.getLong("at"))
     }.getOrNull()
 
     /** Livelli visti dall'API, solo se riguardano il giocatore [tag]. */
@@ -249,12 +293,7 @@ class OnlineStore(context: Context) {
 
     fun save(tag: String, s: OnlineState) {
         saveLevels(tag, s)
-        // put con null elimina il campo: al ricaricamento torna null.
-        val war = s.war?.let {
-            JSONObject().put("league", it.league).put("state", it.state).put("opponent", it.opponent).put("stars", it.stars)
-                .put("theirs", it.theirStars).put("start", it.start).put("end", it.end).put("left", it.attacksLeft)
-        }
-        val json = JSONObject().put("ranked", s.ranked.toJson()).put("war", war).put("private", s.warPrivate).put("at", s.fetchedAt)
+        val json = JSONObject().put("ranked", s.ranked.toJson()).put("war", s.war?.toJson()).put("private", s.warPrivate).put("at", s.fetchedAt)
         prefs.edit().putString("state", json.toString()).putString("error", "").apply()
     }
 }

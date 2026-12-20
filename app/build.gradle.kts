@@ -12,8 +12,8 @@ android {
         applicationId = "it.alby.clashplanner"
         minSdk = 33 // USE_EXACT_ALARM esiste da Android 13
         targetSdk = 36
-        versionCode = 25
-        versionName = "0.9.12"
+        versionCode = 26
+        versionName = "0.9.13"
     }
     buildFeatures { compose = true }
     compileOptions {

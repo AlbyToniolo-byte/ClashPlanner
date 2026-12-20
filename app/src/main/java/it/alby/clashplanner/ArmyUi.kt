@@ -84,14 +84,23 @@ private fun LinkField(link: String, army: Army?, saved: List<SavedArmy>, onSaved
     if (editing && army != null) NameField(known, { editing = false }, { onSaved(saved - known!!) }) { onSaved(saved.with(SavedArmy(it, army.url))) }
 }
 
-/** Eliminare sta qui dentro, e non accanto al nome, per non farlo con un tocco per sbaglio. */
+/** Eliminare chiede conferma: un esercito cancellato si recupera solo ritrovando il link. */
 @Composable
 private fun NameField(known: SavedArmy?, onClose: () -> Unit, onDelete: () -> Unit, onSave: (String) -> Unit) {
     var name by rememberSaveable(known) { mutableStateOf(known?.name.orEmpty()) }
+    var deleting by rememberSaveable(known) { mutableStateOf(false) }
+    if (known != null && deleting) {
+        Text("Eliminare «${known.name}»?", style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton({ onDelete(); onClose() }) { Text("Sì, elimina", color = MaterialTheme.colorScheme.error) }
+            TextButton({ deleting = false }) { Text("Annulla") }
+        }
+        return
+    }
     OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth(), label = { Text("Nome dell'esercito") }, singleLine = true)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton({ onSave(name.trim()); onClose() }, enabled = name.isNotBlank()) { Text("Conferma") }
         TextButton(onClose) { Text("Annulla") }
-        if (known != null) TextButton({ onDelete(); onClose() }) { Text("Elimina", color = MaterialTheme.colorScheme.error) }
+        if (known != null) TextButton({ deleting = true }) { Text("Elimina", color = MaterialTheme.colorScheme.error) }
     }
 }

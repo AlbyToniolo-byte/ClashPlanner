@@ -13,10 +13,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 private const val PROGRESS = "Progressi"
+private const val ARMY_LINK = "Link esercito"
 private val GROUPS = linkedMapOf(
     PROGRESS to emptyList(),
     "Eroi" to listOf("heroes", "equipment", "pets", "guardians", "helpers"),
     "Esercito" to listOf("units", "spells", "siege_machines"),
+    ARMY_LINK to emptyList(),
     "Edifici" to listOf("buildings", "traps"),
     "Base del costruttore" to listOf("heroes2", "units2", "buildings2", "traps2"),
 )
@@ -41,9 +43,15 @@ fun Levels(village: Village, names: Names, data: GameData) {
     val diary = remember(village) { DiaryStore(context).load() }
     val ranked = remember(village) { OnlineStore(context).load()?.ranked }
     val leagues = remember { Leagues(context) }
+    val store = remember { Store(context) }
+    var link by rememberSaveable { mutableStateOf(store.army) }
     Columns {
         wide { Choice(GROUPS.keys.toList(), group, { it }) { group = it } }
         if (group == PROGRESS) progress(village, data, names, diary, ranked, leagues)
+        if (group == ARMY_LINK) army(link, village, names) {
+            link = it
+            if (it.isBlank() || parseArmy(it) != null) store.army = it // un link sbagliato non cancella l'ultimo buono
+        }
         for (key in GROUPS.getValue(group)) {
             val list = village.sections[key] ?: continue
             wide { Header(SECTIONS.getValue(key)) }

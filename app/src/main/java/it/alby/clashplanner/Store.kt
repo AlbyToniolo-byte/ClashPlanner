@@ -26,6 +26,11 @@ class Store(private val context: Context) {
         get() = prefs.getLong("notifiedUntil", 0)
         set(v) = prefs.edit().putLong("notifiedUntil", v).apply()
 
+    /** Ultimo link esercito letto, per ritrovarlo alla riapertura. */
+    var army: String
+        get() = prefs.getString("army", null).orEmpty()
+        set(v) = prefs.edit().putString("army", v).apply()
+
     /** Funziona solo con una nostra finestra in primo piano: Android nega gli appunti alle app in background. */
     fun importClipboard(): ImportResult {
         val clipboard = context.getSystemService(ClipboardManager::class.java)

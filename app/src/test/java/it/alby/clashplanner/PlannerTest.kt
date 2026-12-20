@@ -91,4 +91,10 @@ class PlannerTest {
         val full = data[26000001]!!.steps.single { it.level == lab.level }.seconds
         assertEquals(full * 23 / 35, lab.end - lab.start)
     }
+
+    @Test fun `il fabbro al livello 10 e il primo lavoro dei costruttori`() {
+        val buildings = village.sections.getValue("buildings").filter { it.id != 1000070 } + Item(1000070, 10, 1)
+        val first = plan(village.copy(sections = village.sections + ("buildings" to buildings)), data, PlanSettings(), now, zone).first { it.slot == Slot.BUILDER }
+        assertEquals(listOf(1000070L, 11L, 31_000_000L, 1_339_200L, now), listOf(first.id.toLong(), first.level.toLong(), first.cost, first.end - first.start, first.start))
+    }
 }

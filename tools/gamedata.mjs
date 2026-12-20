@@ -30,6 +30,11 @@ for (const [_id, name, hero, rarity, IT] of [
   if (IT) text[`extra_${_id}`] = { IT };
 }
 
+// Il livello 11 del fabbro è dell'8/12/2026, dopo i dati. Costo e durata dai file del gioco 19.32, uguali a quelli della wiki.
+const smithy = data.buildings.find((b) => b._id === 1000070).levels;
+if (smithy.some((l) => l.level === 11)) console.warn('Fabbro 11: ora è nella fonte, togliere l\'aggiunta a mano');
+else smithy.push({ ...smithy.at(-1), level: 11, build_cost: 31000000, build_time: 1339200, required_townhall: 18 });
+
 const names = {}, upgrades = {};
 for (const kind of ['buildings', 'traps', 'troops', 'guardians', 'spells', 'heroes', 'pets', 'equipment', 'helpers']) {
   // Edifici e trappole: la riga N contiene il costo per ARRIVARE a N. Tutto il resto: il costo per passare da N a N+1.

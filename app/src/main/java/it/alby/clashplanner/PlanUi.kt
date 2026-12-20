@@ -129,12 +129,14 @@ private fun Options(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val month = YearMonth.now()
     val pass = month in settings.passMonths
+    val percents = DISCOUNTS.map { it.second }
+    val discount = maxOf(settings.discount, percents.first())
     Panel(onClick = { open = !open }) {
         Row {
             Column(Modifier.weight(1f)) {
                 Text("Regole del piano", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Eroi insieme: ${settings.maxHeroes} · Pass Oro: ${if (pass) "attivo, −${settings.discount}%" else "no"}",
+                    "Eroi insieme: ${settings.maxHeroes} · Pass Oro: ${if (pass) "attivo, −$discount%" else "no"}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -152,9 +154,9 @@ private fun Options(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
         }
         if (pass) {
             Label("Bonus costruttori e ricerca attivo adesso")
-            Choice(listOf(0, 10, 15, 20), settings.discount, { "$it%" }) { onChange(settings.copy(discount = it)) }
+            Choice(percents, discount, { "$it%" }) { onChange(settings.copy(discount = it)) }
         }
-        if (settings.passMonths.any { it > month }) Label("Mesi futuri: stima del $FULL_DISCOUNT% dal giorno $FULL_DISCOUNT_DAY")
+        if (settings.passMonths.any { it >= month }) Label("Stima per i giorni futuri: " + DISCOUNTS.joinToString { (day, percent) -> "$percent% dal $day" })
     }
 }
 

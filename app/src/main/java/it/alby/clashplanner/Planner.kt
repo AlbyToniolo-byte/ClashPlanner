@@ -63,9 +63,8 @@ data class Job(
 
 const val TOWN_HALL = 1000001
 private const val LABORATORY = 1000007
-/** Nei mesi futuri lo sconto pieno non è disponibile dal primo giorno: va sbloccato con i punti. Stima, non dato di gioco. */
-const val FULL_DISCOUNT_DAY = 10
-const val FULL_DISCOUNT = 20
+/** Sconto del pass dal giorno indicato: il 5% è subito attivo, il resto si sblocca con i punti. I giorni dopo il primo sono stime, non dati di gioco. */
+val DISCOUNTS = listOf(1 to 5, 4 to 10, 7 to 15, 10 to 20)
 
 private val ARMY = setOf(
     LABORATORY, 1000071, 1000000, 1000014, 1000006, 1000026, 1000020, 1000029, 1000059, 1000068, 1000070, 1000106,
@@ -98,11 +97,14 @@ private class Chain(val id: Int, val item: Upgradable, val steps: List<Step>, va
 fun PlanSettings.discountAt(at: Long, now: Long, zone: ZoneId): Int {
     val date = Instant.ofEpochSecond(at).atZone(zone)
     val month = YearMonth.from(date)
+    if (month !in passMonths) return 0
+    val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
+    val expected = DISCOUNTS.last { (day, _) -> date.dayOfMonth >= day }.second
+    val current = maxOf(discount, DISCOUNTS.first().second)
     return when {
-        month !in passMonths -> 0
-        month == YearMonth.from(Instant.ofEpochSecond(now).atZone(zone)) -> discount
-        date.dayOfMonth >= FULL_DISCOUNT_DAY -> FULL_DISCOUNT
-        else -> 0
+        month != YearMonth.from(today) -> expected
+        date.toLocalDate() == today -> current
+        else -> maxOf(current, expected) // nel mese lo sconto può solo salire
     }
 }
 

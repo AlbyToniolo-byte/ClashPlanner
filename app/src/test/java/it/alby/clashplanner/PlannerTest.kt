@@ -78,11 +78,21 @@ class PlannerTest {
         assertTrue(discounted.isNotEmpty())
         for (j in discounted) {
             val d = java.time.Instant.ofEpochSecond(j.start).atZone(zone)
-            assertTrue(YearMonth.from(d) == jan && d.dayOfMonth >= FULL_DISCOUNT_DAY)
+            assertTrue(YearMonth.from(d) == jan)
         }
         assertTrue(jobs.maxOf { it.end } < plan().maxOf { it.end })
         assertEquals(15, PlanSettings(setOf(YearMonth.of(2026, 12)), discount = 15).discountAt(now, now, zone))
         assertEquals(0, PlanSettings(discount = 15).discountAt(now, now, zone))
+    }
+
+    @Test fun `lo sconto del pass sale a gradini e riparte ogni mese`() {
+        val jan = YearMonth.of(2027, 1)
+        fun day(d: Int) = jan.atDay(d).atTime(12, 0).atZone(zone).toEpochSecond()
+        val future = PlanSettings(setOf(jan))
+        assertEquals(listOf(5, 5, 10, 10, 15, 15, 20, 20), listOf(1, 3, 4, 6, 7, 9, 10, 31).map { future.discountAt(day(it), now, zone) })
+        // Nel mese in corso oggi vale quello indicato, mai meno del 5%; poi può solo salire.
+        assertEquals(listOf(5, 10, 20), listOf(2, 4, 10).map { future.discountAt(day(it), day(2), zone) })
+        assertEquals(listOf(15, 15, 20), listOf(2, 4, 10).map { future.copy(discount = 15).discountAt(day(it), day(2), zone) })
     }
 
     @Test fun `i preferiti passano davanti e l'assistente accorcia la ricerca`() {

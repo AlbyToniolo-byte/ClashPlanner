@@ -9,6 +9,27 @@ const raw = (f) => JSON.parse(gh(`${repo}/contents/coc/static/${f}?ref=${sha}`, 
 const data = raw('static_data.json');
 const text = raw('translations.json');
 
+// Solo equipaggiamenti già annunciati: le regole di Supercell vietano di diffondere gli altri.
+// Usciti dopo l'ultimo aggiornamento dei dati, dai file del gioco 19.32. Si ignorano appena la fonte li contiene.
+// Gli epici nuovi e i leggendari costano meno minerali raffinati e stellari di quelli vecchi.
+const shiny = [120, 240, 400, 600, 840, 1120, 1440, ...Array.from({ length: 25 }, (_, i) => 1800 + i * 100)];
+const rare = { 3: [20, 0], 6: [50, 0], 9: [100, 10], 12: [250, 15], 15: [450, 30], 18: [600, 50], 21: [650, 90], 24: [700, 110], 27: [730, 125], 30: [760, 135], 33: [790, 140] };
+// Ultimo livello consentito da ogni coppia fabbro e municipio.
+const gates = { Legendary: [[15, 1, 8], [18, 3, 10], [21, 5, 12], [24, 7, 14], [27, 8, 15], [30, 9, 16], [33, 11, 18]] };
+for (const [_id, name, hero, rarity, IT] of [
+  [90000063, 'Blizzard Axe', 'Barbarian King', 'Legendary', 'Ascia delle tormente'],
+]) {
+  if (data.equipment.some((e) => e._id === _id)) { console.warn(`${name}: ora è nella fonte, togliere l'aggiunta a mano`); continue; }
+  const levels = [];
+  for (let level = 1; level <= gates[rarity].at(-1)[0]; level++) {
+    const [, required_blacksmith_level, required_townhall] = gates[rarity].find(([top]) => level <= top);
+    const [glowy_ore, starry_ore] = rare[level + 1] ?? [0, 0];
+    levels.push({ level, required_blacksmith_level, required_townhall, upgrade_cost: { shiny_ore: shiny[level - 1], glowy_ore, starry_ore } });
+  }
+  data.equipment.push({ _id, name, hero, rarity, levels, TID: { name: `extra_${_id}` } });
+  if (IT) text[`extra_${_id}`] = { IT };
+}
+
 const names = {}, upgrades = {};
 for (const kind of ['buildings', 'traps', 'troops', 'guardians', 'spells', 'heroes', 'pets', 'equipment', 'helpers']) {
   // Edifici e trappole: la riga N contiene il costo per ARRIVARE a N. Tutto il resto: il costo per passare da N a N+1.
@@ -43,6 +64,10 @@ for (const l of data.league_tiers) leagues[l._id] = { name: text[l.TID?.name]?.I
 // Controllo su un valore noto da due fonti indipendenti: se fallisce è cambiato il formato o il bilanciamento.
 const check = upgrades[1000106]?.steps[11];
 if (check?.cost !== 26000000 || check.seconds !== 1166400) console.warn('ATTENZIONE: Caserma delle squadre 11 diversa dal valore atteso', check);
+
+// Totale pubblicato da Supercell per portare al massimo il primo equipaggiamento leggendario.
+const axe = Object.values(upgrades[90000063].steps).reduce((t, { cost }) => [t[0] + cost.shiny_ore, t[1] + cost.glowy_ore, t[2] + cost.starry_ore], [0, 0, 0]);
+if (axe.join() !== '79760,5100,705') console.warn('ATTENZIONE: totale dell\'Ascia delle tormente diverso da quello ufficiale', axe);
 
 mkdirSync('app/src/main/assets', { recursive: true });
 writeFileSync('app/src/main/assets/names.json', JSON.stringify(names, null, 1) + '\n');

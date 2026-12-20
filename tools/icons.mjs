@@ -29,6 +29,11 @@ for (const kind of ['buildings', 'traps', 'troops', 'spells', 'heroes', 'pets', 
     if (found ?? legend) wanted[o._id] = found ?? legend; else console.warn('senza icona:', o._id, o.name);
   }
 }
+// Equipaggiamenti non ancora in ClashKingAssets.
+const extra = {
+  90000063: 'https://raw.githubusercontent.com/NinjaInShade/clash-armies/HEAD/src/lib/assets/heroes/equipment/Blizzard%20Axe.webp',
+};
+for (const [id, url] of Object.entries(extra)) wanted[id] ??= url;
 for (const ore of ['shiny_ore', 'glowy_ore', 'starry_ore']) wanted[ore] = `assets/resources/${ore}.webp`;
 const out = 'app/src/main/assets/icons';
 rmSync(out, { recursive: true, force: true });
@@ -38,7 +43,7 @@ let bytes = 0;
 await Promise.all(Array.from({ length: 16 }, async () => {
   for (let next; (next = queue.pop());) {
     const [id, path] = next;
-    const reply = await fetch(path === LEGEND ? path : `https://raw.githubusercontent.com/${assets}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`);
+    const reply = await fetch(path.startsWith('https:') ? path : `https://raw.githubusercontent.com/${assets}/${sha}/${path.split('/').map(encodeURIComponent).join('/')}`);
     if (!reply.ok) throw new Error(`${reply.status} ${path}`);
     const body = Buffer.from(await reply.arrayBuffer());
     bytes += body.length;

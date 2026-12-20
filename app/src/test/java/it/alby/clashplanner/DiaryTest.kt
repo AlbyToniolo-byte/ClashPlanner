@@ -57,6 +57,16 @@ class DiaryTest {
         assertEquals(1000, completion(village("#A", "buildings" to listOf(Item(1000001, 10, 1)), "equipment" to listOf(Item(90000015, 15, 1))), data).last())
     }
 
+    @Test fun `equipaggiamenti usciti dopo i dati della community`() {
+        fun at(smithy: Int) = gearPlan(
+            village("#A", "buildings" to listOf(Item(1000001, 19, 1), Item(1000070, smithy, 1)), "equipment" to listOf(Item(90000063, 29, 1))), data, emptySet(),
+        ).associateBy { it.id }
+        val all = at(11)
+        assertEquals(listOf(33, 28000000), all.getValue(90000063).run { listOf(max, hero) }) // leggendario, Re barbaro
+        assertEquals(Ores(3900, 760, 135), all.getValue(90000063).next)
+        assertEquals(30, at(10).getValue(90000063).max)
+    }
+
     @Test fun `equipaggiamenti entro il livello del fabbro, preferiti per primi`() {
         val v = village("#A", "buildings" to listOf(Item(1000001, 19, 1), Item(1000070, 5, 1)), "equipment" to listOf(Item(90000015, 13, 1), Item(90000000, 14, 1), Item(90000002, 15, 1)))
         val jobs = gearPlan(v, data, setOf(90000015))

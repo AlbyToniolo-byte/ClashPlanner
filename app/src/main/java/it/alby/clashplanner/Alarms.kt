@@ -50,17 +50,21 @@ object Alarms {
         }
         if (village == null || done.isEmpty()) return
         val names = Names(context)
-        val ready = plan(village, GameData.load(context), PlanStore(context).load(), now).filter { it.start <= now }
         for ((slot, timers) in done.groupBy { it.slot }) {
             val helper = slot == Slot.HELPER
             val finished = timers.map { if (helper) names[it.id] else "${names[it.id]} → livello ${it.level + 1}" }
-            val next = ready.filter { it.slot == slot }.take(timers.size).map { "Ora avvia: ${names[it.id]} → ${it.level} (${price(it)})" }
             val first = timers.first()
             notify(
-                context, slot.name, first.endsAt, if (helper) "Aiutanti disponibili" else "${slot.label}: finito", (finished + next).joinToString("\n"),
-                Pictures.of(context, first.id, first.level + 1), (next + finished).first(),
+                context, slot.name, first.endsAt, if (helper) "Aiutanti disponibili" else "${slot.label}: finito", finished.joinToString("\n"),
+                Pictures.of(context, first.id, first.level + 1), finished.joinToString(", "),
             )
         }
+    }
+
+    /** Aprendo l'app si vede già tutto. Resta la notifica dell'importazione automatica, l'unica senza tag: Android la richiede. */
+    fun clear(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        for (n in manager.activeNotifications) if (n.tag != null) manager.cancel(n.tag, n.id)
     }
 
     /** [id] diverso per ogni istante, così un nuovo avviso non cancella quello non ancora letto. */

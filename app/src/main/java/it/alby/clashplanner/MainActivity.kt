@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ExitWatcher.sync(this)
+        Alarms.clear(this)
         resumes++
     }
 

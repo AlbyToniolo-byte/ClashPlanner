@@ -13,6 +13,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Base64
 import kotlin.concurrent.thread
@@ -265,6 +266,24 @@ fun apiIds(json: String): Map<String, List<Int>> = JSONObject(json).let { o ->
 /** Quando avvisare che restano attacchi; null se non serve. */
 fun War.noticeAt(): Long? = if ((attacksLeft ?: 0) > 0 && end > 0) end - WAR_NOTICE else null
 
+fun Ranked.zone(leagues: Leagues) = zone(standings.map { it.trophies }, trophies, leagues.promote(leagueId), leagues.demote(leagueId))
+
+fun Zone.distances() = listOfNotNull(
+    toPromotion?.let { if (place == Place.UP) "$it trofei di margine" else "$it trofei alla promozione" },
+    toDemotion?.takeIf { place != Place.UP }?.let { if (place == Place.DOWN) "$it trofei per salvarti" else "$it di margine sulla retrocessione" },
+).joinToString(" · ")
+
+/**
+ * Le 20 dell'ultima sera prima della chiusura, se restano attacchi; null altrimenti. La settimana chiude di lunedì
+ * mattina presto: un preavviso fisso come quello di guerra arriverebbe di notte. [total] è 0 quando non è noto.
+ */
+fun Ranked.noticeAt(total: Int, zone: ZoneId = ZoneId.systemDefault()): Long? {
+    if (attacks == null || season <= 0 || attacks >= total) return null
+    val end = Instant.ofEpochSecond(season + WEEK).atZone(zone)
+    val evening = end.toLocalDate().atTime(20, 0).atZone(zone)
+    return (if (evening < end) evening else evening.minusDays(1)).toEpochSecond()
+}
+
 object Online {
     /** Il proxy ha un IP fisso, richiesto dalle chiavi di Supercell. Riceve la chiave e i tag cercati. */
     private const val BASE = "https://cocproxy.royaleapi.dev/v1"
@@ -281,7 +300,10 @@ object Online {
             val ids = apiIds(context.assets.open("api_names.json").bufferedReader().use { it.readText() })
             val owned = village.sections.values.flatten().mapTo(mutableSetOf()) { it.id }
             val state = fetchOnline(village.tag, now(), { parseLevels(it, ids, owned) }) { get(it, key) }
-            if (store.key == key) store.save(village.tag, state) // la chiave può essere stata rimossa nel frattempo
+            if (store.key == key) { // la chiave può essere stata rimossa nel frattempo
+                store.save(village.tag, state)
+                DiaryStore.record(context)
+            }
         } catch (e: ApiException) {
             store.setError(explain(e, key))
         } catch (e: Exception) {

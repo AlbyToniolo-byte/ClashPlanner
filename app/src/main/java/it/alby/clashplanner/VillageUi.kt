@@ -9,15 +9,18 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
+private const val PROGRESS = "Progressi"
 private val GROUPS = linkedMapOf(
+    PROGRESS to emptyList(),
     "Eroi" to listOf("heroes", "equipment", "pets", "guardians", "helpers"),
     "Esercito" to listOf("units", "spells", "siege_machines"),
     "Edifici" to listOf("buildings", "traps"),
     "Base del costruttore" to listOf("heroes2", "units2", "buildings2", "traps2"),
 )
-private val SECTIONS = mapOf(
+val SECTIONS = mapOf(
     "heroes" to "Eroi", "equipment" to "Equipaggiamenti", "pets" to "Animali", "units" to "Truppe", "spells" to "Incantesimi",
     "siege_machines" to "Macchine d'assedio", "guardians" to "Guardiani", "helpers" to "Aiutanti", "buildings" to "Edifici", "traps" to "Trappole",
     "heroes2" to "Eroi", "units2" to "Truppe", "buildings2" to "Edifici", "traps2" to "Trappole",
@@ -25,17 +28,22 @@ private val SECTIONS = mapOf(
 
 /** Livello massimo al municipio attuale; null quando i dati non lo dicono (mura, equipaggiamenti, Base del costruttore). */
 fun Village.maxLevel(data: GameData, item: Item): Int? {
-    val townHall = sections["buildings"]?.firstOrNull { it.id == 1000001 }?.level ?: return null
-    if (item.id == 1000001) return null
+    val townHall = sections["buildings"]?.firstOrNull { it.id == TOWN_HALL }?.level ?: return null
+    if (item.id == TOWN_HALL) return null
     val top = data[item.id]?.steps?.filter { it.townHall <= townHall }?.maxOfOrNull { it.level } ?: return null
     return maxOf(top, item.level)
 }
 
 @Composable
 fun Levels(village: Village, names: Names, data: GameData) {
-    var group by rememberSaveable { mutableStateOf("Eroi") }
+    val context = LocalContext.current
+    var group by rememberSaveable { mutableStateOf(PROGRESS) }
+    val diary = remember(village) { DiaryStore(context).load() }
+    val ranked = remember(village) { OnlineStore(context).load()?.ranked }
+    val leagues = remember { Leagues(context) }
     Columns {
         wide { Choice(GROUPS.keys.toList(), group, { it }) { group = it } }
+        if (group == PROGRESS) progress(village, data, names, diary, ranked, leagues)
         for (key in GROUPS.getValue(group)) {
             val list = village.sections[key] ?: continue
             wide { Header(SECTIONS.getValue(key)) }
@@ -43,7 +51,7 @@ fun Levels(village: Village, names: Names, data: GameData) {
                 val max = village.maxLevel(data, i)
                 Panel {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Picture(i.id, R.drawable.ic_home, MaterialTheme.colorScheme.onSurfaceVariant)
+                        Picture(i.id, R.drawable.ic_home, MaterialTheme.colorScheme.onSurfaceVariant, level = i.level)
                         Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(names[i.id] + if (i.count > 1) " ×${i.count}" else "", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

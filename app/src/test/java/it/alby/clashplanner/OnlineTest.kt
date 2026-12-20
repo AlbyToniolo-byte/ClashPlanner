@@ -112,6 +112,17 @@ class OnlineTest {
         assertEquals(r, rankedOf(JSONObject(r.toJson().toString())))
     }
 
+    @Test fun `promemoria la domenica sera solo se restano attacchi`() {
+        val rome = java.time.ZoneId.of("Europe/Rome")
+        val r = Ranked(105000034, 700, 18, 3, 1797829200 - WEEK) // chiude lunedì 21 dicembre 2026 alle 06:00
+        assertEquals(1797793200L, r.noticeAt(24, rome)) // domenica 20 alle 20:00
+        // A New York la chiusura è a mezzanotte esatta di lunedì: vale ancora la sera prima, ora locale.
+        assertEquals(1797814800L, r.noticeAt(24, java.time.ZoneId.of("America/New_York")))
+        assertNull(r.noticeAt(18, rome))
+        assertNull(r.noticeAt(0, rome))
+        assertNull(r.copy(attacks = null).noticeAt(24, rome))
+    }
+
     @Test fun `zone di promozione e retrocessione`() {
         val group = (100 downTo 1).map { it * 10 } // da 1000 a 10 trofei: salgono 15, scendono 15
         assertEquals(Zone(Place.UP, 15, 15, 10, null), zone(group, 860, 15, 15))

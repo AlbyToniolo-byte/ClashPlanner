@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         store = Store(this)
         village = store.load()
+        if (DiaryStore(this).load() == null) DiaryStore.record(this) // primo avvio con il diario: fissa il punto di partenza
         if (savedInstanceState == null) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         val names = Names(this)
         val data = GameData.load(this)

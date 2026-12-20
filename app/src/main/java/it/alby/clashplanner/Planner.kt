@@ -11,6 +11,7 @@ class Upgradable(val kind: String, val resource: String, val steps: List<Step>)
 
 class GameData(json: String) {
     private val items: Map<Int, Upgradable>
+    val gear: Map<Int, Gear>
 
     init {
         val root = JSONObject(json).getJSONObject("items")
@@ -24,6 +25,15 @@ class GameData(json: String) {
                 Step(level.toInt(), s.optLong("cost"), s.optLong("seconds"), s.optInt("townHall"), s.optInt("building"))
             }.filter { it.seconds > 0 }.sortedBy { it.level }.toList()) // durata zero: mura e super truppe
         }.toMap()
+        gear = root.keys().asSequence().filter { root.getJSONObject(it).getString("kind") == "equipment" }.associate { id ->
+            val o = root.getJSONObject(id)
+            val steps = o.getJSONObject("steps")
+            id.toInt() to Gear(o.optInt("hero"), steps.keys().asSequence().map { level ->
+                val s = steps.getJSONObject(level)
+                val c = s.getJSONObject("cost")
+                GearStep(level.toInt(), Ores(c.optLong("shiny_ore"), c.optLong("glowy_ore"), c.optLong("starry_ore")), s.optInt("townHall"), s.optInt("building"))
+            }.sortedBy { it.level }.toList())
+        }
     }
 
     operator fun get(id: Int) = items[id]
@@ -46,7 +56,7 @@ data class Job(
     val cost: Long, val resource: String, val discount: Int, val helped: Boolean = false,
 )
 
-private const val TOWN_HALL = 1000001
+const val TOWN_HALL = 1000001
 private const val LABORATORY = 1000007
 /** Nei mesi futuri lo sconto pieno non è disponibile dal primo giorno: va sbloccato con i punti. Stima, non dato di gioco. */
 const val FULL_DISCOUNT_DAY = 10
@@ -67,7 +77,7 @@ private fun tier(id: Int, kind: String) = when {
     else -> 3
 }
 
-private fun slotOf(kind: String) = when (kind) {
+fun slotOf(kind: String) = when (kind) {
     "troops", "spells" -> Slot.LAB
     "pets" -> Slot.PET
     else -> Slot.BUILDER

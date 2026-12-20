@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Le icone sono immagini a parte: un widget non può inserire un bitmap dentro un TextView. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseCompoundDrawables"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -8,8 +11,17 @@
     android:orientation="vertical"
     android:padding="16dp">
     <TextView android:id="@+id/builders" style="@style/WidgetTitle" android:text="@string/app_name" />
-    <TextView android:id="@+id/next" style="@style/WidgetLine" />
-    <TextView android:id="@+id/lab" style="@style/WidgetLine" />
-    <TextView android:id="@+id/then" style="@style/WidgetLine" />
+    <LinearLayout style="@style/WidgetRow">
+        <ImageView android:id="@+id/next_icon" style="@style/WidgetIcon" android:contentDescription="@null" />
+        <TextView android:id="@+id/next" style="@style/WidgetLine" />
+    </LinearLayout>
+    <LinearLayout style="@style/WidgetRow">
+        <ImageView android:id="@+id/lab_icon" style="@style/WidgetIcon" android:contentDescription="@null" />
+        <TextView android:id="@+id/lab" style="@style/WidgetLine" />
+    </LinearLayout>
+    <LinearLayout style="@style/WidgetRow">
+        <ImageView android:id="@+id/then_icon" style="@style/WidgetIcon" android:contentDescription="@null" />
+        <TextView android:id="@+id/then" style="@style/WidgetLine" />
+    </LinearLayout>
     <TextView android:id="@+id/war" style="@style/WidgetLine" android:visibility="gone" />
 </LinearLayout>

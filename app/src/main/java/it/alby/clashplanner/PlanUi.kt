@@ -39,16 +39,21 @@ class PlanStore(context: Context) {
 
 private val MONTH = DateTimeFormatter.ofPattern("MMM yy", Locale.ITALIAN)
 private val DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ITALIAN)
-private val NUMBER = NumberFormat.getIntegerInstance(Locale.ITALIAN)
+val NUMBER = NumberFormat.getIntegerInstance(Locale.ITALIAN)
 private val RESOURCES = mapOf("Gold" to "oro", "Elixir" to "elisir", "Dark Elixir" to "elisir nero")
 private fun date(seconds: Long) = DATE.format(Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()))
+
+private const val GEAR = "Equipaggiamenti"
 
 @Composable
 fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, settings: PlanSettings, now: Long, onChange: (PlanSettings) -> Unit) {
     val heroesOut = village.timers.filter { it.endsAt > now && data[it.id]?.kind == "heroes" }
     val slots = listOf(Slot.BUILDER, Slot.LAB, Slot.PET).filter { s -> jobs.any { it.slot == s } }
-    var chosen by rememberSaveable { mutableStateOf(Slot.BUILDER) }
-    val slot = if (chosen in slots) chosen else slots.firstOrNull()
+    // Nome corto, così anche gli equipaggiamenti si vedono senza scorrere.
+    fun short(s: Slot) = if (s == Slot.PET) "Animali" else s.label
+    val choices = slots.map(::short) + if (village.sections["equipment"].isNullOrEmpty()) emptyList() else listOf(GEAR)
+    var chosen by rememberSaveable { mutableStateOf(Slot.BUILDER.label) }
+    val choice = if (chosen in choices) chosen else choices.firstOrNull()
     Columns {
         item {
             Panel {
@@ -71,8 +76,9 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
             )
         }
         wide { Options(settings, onChange) }
-        if (slot != null) {
-            wide { Choice(slots, slot, { it.label }) { chosen = it } }
+        if (choice != null) wide { Choice(choices, choice, { it }) { chosen = it } }
+        if (choice == GEAR) gear(village, data, names, settings, onChange)
+        slots.firstOrNull { short(it) == choice }?.let { slot ->
             // Oltre i prossimi lavori il piano cambierà comunque a ogni esportazione.
             items(jobs.filter { it.slot == slot }.take(if (slot == Slot.BUILDER) 26 else 13)) { JobRow(it, now, names, settings, onChange) }
         }
@@ -87,19 +93,24 @@ fun price(job: Job) = "${NUMBER.format(job.cost)} ${RESOURCES[job.resource] ?: j
 
 @Composable
 private fun JobRow(job: Job, now: Long, names: Names, settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
-    val star = job.id in settings.favourites
     // L'assistente segue sempre il laboratorio: va indicato solo a chi dare l'apprendista.
     val notes = listOfNotNull(if (job.discount > 0) "Pass −${job.discount}%" else null, if (job.helped && job.slot == Slot.BUILDER) "Con apprendista" else null)
     Entry(
         job.slot.icon, job.slot.tint(), target(names[job.id], job.level),
-        "${if (job.start <= now) "Adesso" else clock(job.start)}\n${price(job)}", remaining(job.end - job.start), notes.joinToString(" · "), job.id,
+        "${if (job.start <= now) "Adesso" else clock(job.start)}\n${price(job)}", remaining(job.end - job.start), notes.joinToString(" · "), job.id, job.level - 1,
     ) {
-        IconButton({ onChange(settings.copy(favourites = if (star) settings.favourites - job.id else settings.favourites + job.id)) }, Modifier.size(48.dp).offset(x = 12.dp)) {
-            Icon(
-                painterResource(if (star) R.drawable.ic_star else R.drawable.ic_star_off), if (star) "Togli la precedenza" else "Dai la precedenza",
-                tint = if (star) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            )
-        }
+        Star(job.id, settings, onChange)
+    }
+}
+
+@Composable
+fun Star(id: Int, settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
+    val on = id in settings.favourites
+    IconButton({ onChange(settings.copy(favourites = if (on) settings.favourites - id else settings.favourites + id)) }, Modifier.size(48.dp).offset(x = 12.dp)) {
+        Icon(
+            painterResource(if (on) R.drawable.ic_star else R.drawable.ic_star_off), if (on) "Togli la precedenza" else "Dai la precedenza",
+            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        )
     }
 }
 

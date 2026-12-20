@@ -54,6 +54,7 @@ class Store(private val context: Context) {
             throw e
         }
         notifiedUntil = now() // ciò che è già scaduto quando importi lo vedi nell'app, non serve un avviso
+        DiaryStore.record(context)
         Alarms.schedule(context)
         Widget.update(context)
         return ImportResult.IMPORTED

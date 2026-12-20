@@ -56,7 +56,7 @@ private fun Summary(ranked: Ranked, leagues: Leagues, now: Long) = Panel {
     // L'API dà solo l'inizio della settimana: finisce sette giorni dopo, di lunedì mattina.
     val end = ranked.season + WEEK
     if (ranked.season > 0) Soft(if (end > now) "La settimana finisce tra ${remaining(end - now)}, ${clock(end)}" else "Settimana finita: in attesa di quella nuova")
-    val zone = zone(ranked.standings.map { it.trophies }, ranked.trophies, leagues.promote(ranked.leagueId), leagues.demote(ranked.leagueId)) ?: return@Panel
+    val zone = ranked.zone(leagues) ?: return@Panel
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
     val (title, color) = when (zone.place) {
         Place.UP -> "In zona promozione" to Slot.PET.tint()
@@ -64,14 +64,7 @@ private fun Summary(ranked: Ranked, leagues: Leagues, now: Long) = Panel {
         Place.DOWN -> "In zona retrocessione" to MaterialTheme.colorScheme.error
     }
     Text(title, style = MaterialTheme.typography.titleMedium, color = color)
-    val up = zone.toPromotion
-    val down = zone.toDemotion
-    Soft(
-        listOfNotNull(
-            up?.let { if (zone.place == Place.UP) "$it trofei di margine" else "$it trofei alla promozione" },
-            down?.takeIf { zone.place != Place.UP }?.let { if (zone.place == Place.DOWN) "$it trofei per salvarti" else "$it di margine sulla retrocessione" },
-        ).joinToString(" · "),
-    )
+    Soft(zone.distances())
     Soft("Salgono i primi ${zone.up}, scendono gli ultimi ${zone.down}")
 }
 
@@ -156,4 +149,4 @@ private fun Title(text: String, action: String, onClick: () -> Unit) = Row(verti
 }
 
 @Composable
-private fun Soft(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun Soft(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

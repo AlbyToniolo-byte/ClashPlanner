@@ -1,4 +1,4 @@
-// Scarica in app/src/main/assets/icons le immagini di gioco da ClashKingInc/ClashKingAssets, una per identificatore.
+// Scarica in app/src/main/assets/icons le immagini di gioco da ClashKingInc/ClashKingAssets, una per identificatore o livello.
 // Uso, dalla radice del progetto: node tools/icons.mjs   (richiede gh autenticato, dopo gamedata.mjs)
 // Le immagini sono di Supercell e la sua Fan Content Policy vieta di modificarle: si copiano come sono.
 import { execFileSync } from 'node:child_process';
@@ -20,13 +20,16 @@ for (const kind of ['buildings', 'traps', 'troops', 'spells', 'heroes', 'pets', 
     const folder = kind === 'league_tiers' ? 'leagues/league-tier'
       : kind === 'buildings' || kind === 'traps' ? `${kind}/${(o.village ?? 'home') === 'home' ? 'home-village' : 'builder-base'}` : kind;
     const base = `assets/${folder}/${name}`;
-    // Edifici e trappole hanno un'immagine per livello: vale quella del livello più alto, la più riconoscibile.
-    const found = paths.filter((p) => p.startsWith(`${base}/level_`)).sort((a, b) => level(b) - level(a))[0]
-      ?? [`${base}/icon.webp`, `${base}.webp`, `${base}.png`].find((p) => paths.includes(p));
+    // Edifici e trappole cambiano aspetto: un'immagine per livello, "id-livello".
+    const levels = paths.filter((p) => p.startsWith(`${base}/level_`));
+    for (const p of levels) wanted[`${o._id}-${level(p)}`] = p;
+    if (levels.length) continue;
+    const found = [`${base}/icon.webp`, `${base}.webp`, `${base}.png`].find((p) => paths.includes(p));
     const legend = o._id >= 105000034 && o._id <= 105000036 ? LEGEND : undefined;
     if (found ?? legend) wanted[o._id] = found ?? legend; else console.warn('senza icona:', o._id, o.name);
   }
 }
+for (const ore of ['shiny_ore', 'glowy_ore', 'starry_ore']) wanted[ore] = `assets/resources/${ore}.webp`;
 const out = 'app/src/main/assets/icons';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });

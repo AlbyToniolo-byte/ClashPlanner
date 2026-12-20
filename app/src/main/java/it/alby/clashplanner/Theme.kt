@@ -1,9 +1,5 @@
 package it.alby.clashplanner
 
-import android.content.Context
-import android.graphics.BitmapFactory
-import android.util.LruCache
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -16,15 +12,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -111,35 +102,6 @@ fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content:
     Arrangement.spacedBy(8.dp), content = content,
 )
 
-private val PICTURES = LruCache<Int, ImageBitmap>(150)
-
-/** Immagine di gioco; null se manca. Alcune sono molto grandi: si leggono già ridotte per non sprecare memoria. */
-private fun picture(context: Context, id: Int): ImageBitmap? = PICTURES[id] ?: runCatching {
-    val bytes = context.assets.open("icons/$id").use { it.readBytes() }
-    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
-    var sample = 1
-    while (maxOf(size.outWidth, size.outHeight) / (sample * 2) >= 170) sample *= 2
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }).asImageBitmap()
-}.getOrNull()?.also { PICTURES.put(id, it) }
-
-/** Figura di gioco su fondo del colore di chi lavora. Senza figura resta il simbolo generico [fallback]. */
-@Composable
-fun Picture(id: Int, fallback: Int, tint: Color, size: Int = 48) {
-    val context = LocalContext.current
-    val image = remember(id) { picture(context, id) } ?: return Badge(fallback, if (tint == Color.Transparent) MaterialTheme.colorScheme.onSurfaceVariant else tint)
-    Box(Modifier.size(size.dp).background(if (tint == Color.Transparent) tint else tint.copy(alpha = 0.16f), RoundedCornerShape(14.dp)).padding(3.dp), Alignment.Center) {
-        Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-    }
-}
-
-/** Avviso richiesto da Supercell a chi usa le sue immagini. */
-@Composable
-fun Unofficial() = Text(
-    "Materiale non ufficiale, non approvato da Supercell. Per informazioni vedi la Fan Content Policy di Supercell: www.supercell.com/fan-content-policy",
-    Modifier.padding(8.dp, 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-)
-
 @Composable
 fun Badge(icon: Int, tint: Color) = Box(Modifier.size(44.dp).background(tint.copy(alpha = 0.16f), CircleShape), Alignment.Center) {
     Icon(painterResource(icon), null, Modifier.size(22.dp), tint)
@@ -147,9 +109,9 @@ fun Badge(icon: Int, tint: Color) = Box(Modifier.size(44.dp).background(tint.cop
 
 /** Riga comune a lavori, livelli e aiutanti: simbolo, nome, dettaglio e, a destra, il valore che conta. */
 @Composable
-fun Entry(icon: Int, tint: Color, title: String, detail: String = "", value: String = "", note: String = "", id: Int? = null, below: @Composable () -> Unit = {}) = Panel {
+fun Entry(icon: Int, tint: Color, title: String, detail: String = "", value: String = "", note: String = "", id: Int? = null, level: Int = 0, below: @Composable () -> Unit = {}) = Panel {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (id == null) Badge(icon, tint) else Picture(id, icon, tint)
+        if (id == null) Badge(icon, tint) else Picture(id, icon, tint, level = level)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

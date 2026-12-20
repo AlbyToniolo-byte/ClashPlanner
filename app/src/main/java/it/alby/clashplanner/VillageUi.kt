@@ -51,7 +51,7 @@ fun Levels(village: Village, names: Names, data: GameData) {
         if (group == PROGRESS) progress(village, data, names, diary, ranked, leagues)
         if (group == ARMY_LINK) army(link, armies, village, names, { armies = it; store.armies = it }) {
             link = it
-            if (it.isBlank() || parseArmy(it) != null) store.army = it // un link sbagliato non cancella l'ultimo buono
+            store.army = it
         }
         for (key in GROUPS.getValue(group)) {
             val list = village.sections[key] ?: continue

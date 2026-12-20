@@ -1,5 +1,6 @@
 package it.alby.clashplanner
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.widget.Toast
@@ -20,7 +21,7 @@ private const val WARDEN = 28000002
 fun LazyGridScope.army(link: String, saved: List<SavedArmy>, village: Village, names: Names, onSaved: (List<SavedArmy>) -> Unit, onLink: (String) -> Unit) {
     val army = parseArmy(link)
     val levels = village.sections.values.flatten().associate { it.id to it.level }
-    wide { LinkField(link, army, saved, onSaved, onLink) }
+    wide { LinkField(onLink) }
     if (saved.isNotEmpty()) wide {
         Column {
             Header("Salvati")
@@ -28,6 +29,7 @@ fun LazyGridScope.army(link: String, saved: List<SavedArmy>, village: Village, n
         }
     }
     if (army == null) return
+    wide { Actions(army, saved, onSaved) }
     if (army.heroes.isNotEmpty()) wide { Header("Eroi") }
     items(army.heroes) { hero ->
         Panel {
@@ -60,28 +62,43 @@ private fun UnitRow(id: Int, name: String, note: String?, size: Int = 48, count:
         Text(count, style = MaterialTheme.typography.titleMedium)
     }
 
+/** Il campo si svuota appena il link è riconosciuto, così è sempre pronto per il prossimo. */
 @Composable
-private fun LinkField(link: String, army: Army?, saved: List<SavedArmy>, onSaved: (List<SavedArmy>) -> Unit, onLink: (String) -> Unit) = Panel {
+private fun LinkField(onLink: (String) -> Unit) = Panel {
     val context = LocalContext.current
-    var editing by rememberSaveable(army?.url) { mutableStateOf(false) } // cambiando esercito il nome in corso non vale più
-    val known = saved.find { it.url == army?.url }
-    val wrong = link.isNotBlank() && army == null
+    var input by rememberSaveable { mutableStateOf("") }
+    fun read(text: String) {
+        val army = parseArmy(text)
+        input = if (army == null) text else ""
+        if (army != null) onLink(army.url)
+    }
+    val wrong = input.isNotBlank()
     OutlinedTextField(
-        link, onLink, Modifier.fillMaxWidth(), label = { Text("Link dell'esercito") }, singleLine = true, isError = wrong,
+        input, ::read, Modifier.fillMaxWidth(), label = { Text("Link dell'esercito") }, singleLine = true, isError = wrong,
         supportingText = { Text(if (wrong) "Non è un link «Copia esercito» valido" else "Nel gioco: condividi un esercito e copia il link") },
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton({
-            val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
-            onLink(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim())
-        }) { Text("Incolla") }
-        if (army != null && !editing) FilledTonalButton({ editing = true }) { Text(if (known == null) "Salva" else "Modifica") }
-        if (army != null) OutlinedButton({
+    FilledTonalButton({
+        val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
+        read(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim())
+    }) { Text("Incolla") }
+}
+
+@Composable
+private fun Actions(army: Army, saved: List<SavedArmy>, onSaved: (List<SavedArmy>) -> Unit) = Panel {
+    val context = LocalContext.current
+    var editing by rememberSaveable(army.url) { mutableStateOf(false) } // cambiando esercito il nome in corso non vale più
+    val known = saved.find { it.url == army.url }
+    Text(known?.name ?: "Esercito non salvato", style = MaterialTheme.typography.titleMedium)
+    if (editing) NameField(known, { editing = false }, { onSaved(saved - known!!) }) { onSaved(saved.with(SavedArmy(it, army.url))) }
+    else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton({ editing = true }) { Text(if (known == null) "Salva" else "Modifica") }
+        // La conferma della copia la mostra Android.
+        FilledTonalButton({ context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Link esercito", army.url)) }) { Text("Copia link") }
+        OutlinedButton({
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, army.url.toUri())) }
                 .onFailure { Toast.makeText(context, "Nessuna app può aprire il link", Toast.LENGTH_LONG).show() }
         }) { Text("Apri nel gioco") }
     }
-    if (editing && army != null) NameField(known, { editing = false }, { onSaved(saved - known!!) }) { onSaved(saved.with(SavedArmy(it, army.url))) }
 }
 
 /** Eliminare chiede conferma: un esercito cancellato si recupera solo ritrovando il link. */

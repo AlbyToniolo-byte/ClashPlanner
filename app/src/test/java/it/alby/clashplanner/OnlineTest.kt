@@ -98,9 +98,36 @@ class OnlineTest {
         assertEquals(mapOf(king to 111), parseLevels(p, ids, setOf(king, 4000167, 4000177))) // ambiguo: ignorato
     }
 
+    @Test fun `battaglie e settimane dalla piu recente, senza quella in corso`() {
+        fun battle(day: Int, trophies: Int) = """{"opponentName":"X","stars":2,"destructionPercentage":90,"trophies":$trophies,"creationTime":"2026-12-0${day}T10:00:00Z"}"""
+        val full = """{"members":[{"playerTag":"#ME","leagueTrophies":51}],"attackLogs":[${battle(3, 11)},${battle(5, 40)}],"defenseLogs":[]}"""
+        fun week(id: Long) = """{"leagueSeasonId":$id,"leagueTierId":105000033,"leagueTrophies":844,"placement":5,"attackWins":17,"attackLosses":1}"""
+        val r = fetch(
+            "/players/%23ME" to player(inGroup), "/leaguegroup/%23G1/1796014800?playerTag=%23ME" to full,
+            "/players/%23ME/leaguehistory" to """{"items":[${week(1794805200)},${week(1796014800)},${week(1795410000)}]}""",
+        ).ranked
+        assertEquals(listOf(40, 11), r.attackLog.map { it.trophies })
+        assertEquals(listOf(1795410000L, 1794805200L), r.history.map { it.season })
+        assertEquals(18, r.history[0].attacks)
+        assertEquals(r, rankedOf(JSONObject(r.toJson().toString())))
+    }
+
+    @Test fun `zone di promozione e retrocessione`() {
+        val group = (100 downTo 1).map { it * 10 } // da 1000 a 10 trofei: salgono 15, scendono 15
+        assertEquals(Zone(Place.UP, 15, 15, 10, null), zone(group, 860, 15, 15))
+        assertEquals(Zone(Place.STAY, 15, 15, 11, 700), zone(group, 850, 15, 15))
+        assertEquals(Zone(Place.STAY, 15, 15, 701, 10), zone(group, 160, 15, 15))
+        assertEquals(Zone(Place.DOWN, 15, 15, 711, 11), zone(group, 150, 15, 15))
+        assertNull(zone(group, 500, null, null))
+        assertNull(zone(emptyList(), 0, 15, 15))
+    }
+
     @Test fun `posizione e attacchi classificati`() {
         val s = fetch("/players/%23ME" to player(inGroup), "/leaguegroup/%23G1/1796014800?playerTag=%23ME" to group)
-        assertEquals(Ranked(105000033, 700, 12, 3), s.ranked)
+        assertEquals(listOf(105000033, 700, 12, 3), s.ranked.run { listOf(leagueId, trophies, attacks, rank) })
+        assertEquals(listOf(900, 800, 700, 700), s.ranked.standings.map { it.trophies })
+        assertEquals(2, s.ranked.standings.indexOfFirst { it.me })
+        assertEquals(s.ranked, rankedOf(JSONObject(s.ranked.toJson().toString())))
         assertFalse(s.warPrivate)
         assertEquals(Ranked(105000033, 10, null, null), fetch("/players/%23ME" to player()).ranked)
     }

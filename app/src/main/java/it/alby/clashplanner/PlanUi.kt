@@ -76,6 +76,7 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
             // Oltre i prossimi lavori il piano cambierà comunque a ogni esportazione.
             items(jobs.filter { it.slot == slot }.take(if (slot == Slot.BUILDER) 26 else 13)) { JobRow(it, now, names, settings, onChange) }
         }
+        wide { Unofficial() }
     }
 }
 
@@ -89,12 +90,11 @@ private fun JobRow(job: Job, now: Long, names: Names, settings: PlanSettings, on
     val star = job.id in settings.favourites
     // L'assistente segue sempre il laboratorio: va indicato solo a chi dare l'apprendista.
     val notes = listOfNotNull(if (job.discount > 0) "Pass −${job.discount}%" else null, if (job.helped && job.slot == Slot.BUILDER) "Con apprendista" else null)
-    // Il filtro dice già chi lavora: al posto del simbolo c'è la stella, e il testo ha più spazio.
     Entry(
         job.slot.icon, job.slot.tint(), target(names[job.id], job.level),
-        "${if (job.start <= now) "Adesso" else clock(job.start)}\n${price(job)}", remaining(job.end - job.start), notes.joinToString(" · "),
+        "${if (job.start <= now) "Adesso" else clock(job.start)}\n${price(job)}", remaining(job.end - job.start), notes.joinToString(" · "), job.id,
     ) {
-        IconButton({ onChange(settings.copy(favourites = if (star) settings.favourites - job.id else settings.favourites + job.id)) }, Modifier.size(48.dp).offset(x = (-8).dp)) {
+        IconButton({ onChange(settings.copy(favourites = if (star) settings.favourites - job.id else settings.favourites + job.id)) }, Modifier.size(48.dp).offset(x = 12.dp)) {
             Icon(
                 painterResource(if (star) R.drawable.ic_star else R.drawable.ic_star_off), if (star) "Togli la precedenza" else "Dai la precedenza",
                 tint = if (star) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,

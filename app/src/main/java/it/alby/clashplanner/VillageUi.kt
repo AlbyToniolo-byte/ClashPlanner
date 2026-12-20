@@ -42,15 +42,21 @@ fun Levels(village: Village, names: Names, data: GameData) {
             items(list) { i ->
                 val max = village.maxLevel(data, i)
                 Panel {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(names[i.id] + if (i.count > 1) " ×${i.count}" else "", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Text("${i.level}", style = MaterialTheme.typography.titleMedium, color = if (i.level == max) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                        if (max != null) Text("/ $max", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Picture(i.id, R.drawable.ic_home, MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(names[i.id] + if (i.count > 1) " ×${i.count}" else "", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Text("${i.level}", style = MaterialTheme.typography.titleMedium, color = if (i.level == max) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                if (max != null) Text("/ $max", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (max != null) Bar(i.level.toFloat() / max)
+                        }
                     }
-                    if (max != null) Bar(i.level.toFloat() / max)
                 }
             }
         }
+        wide { Unofficial() }
     }
 }
 

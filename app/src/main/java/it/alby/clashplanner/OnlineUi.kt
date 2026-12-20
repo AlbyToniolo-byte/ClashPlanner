@@ -27,6 +27,9 @@ class Leagues(context: Context) {
     private val json = JSONObject(context.assets.open("leagues.json").bufferedReader().use { it.readText() })
     fun name(id: Int) = json.optJSONObject("$id")?.optString("name") ?: "Nessuna lega"
     fun attacks(id: Int) = json.optJSONObject("$id")?.optInt("attacks") ?: 0
+    /** Percentuali del gruppo che salgono e scendono; null dove valgono regole diverse. */
+    fun promote(id: Int) = json.optJSONObject("$id")?.let { if (it.has("promote")) it.getInt("promote") else null }
+    fun demote(id: Int) = json.optJSONObject("$id")?.let { if (it.has("demote")) it.getInt("demote") else null }
 }
 
 fun warLine(war: War, now: Long): String = when {
@@ -38,7 +41,7 @@ fun warLine(war: War, now: Long): String = when {
 }
 
 @Composable
-fun OnlineTab(onLevels: () -> Unit) {
+fun OnlineTab(now: Long, onLevels: () -> Unit) {
     val context = LocalContext.current
     val store = remember { OnlineStore(context) }
     val leagues = remember { Leagues(context) }
@@ -59,58 +62,47 @@ fun OnlineTab(onLevels: () -> Unit) {
     // All'apertura aggiorna da sola, ma non a ogni cambio di scheda.
     LaunchedEffect(connected) { if (connected && now() - (state?.fetchedAt ?: 0) > 120) refresh() }
 
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-        if (!connected) {
+    if (!connected) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             Connect { key ->
                 store.setKey(key)
                 OnlineJob.schedule(context, true)
                 connected = true
             }
-            return@Column
         }
-        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        state?.let { s ->
-            RankedPanel(s.ranked, leagues)
-            WarPanel(s)
-            Text("Aggiornato ${clock(s.fetchedAt)}, con i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ scope.launch { refresh() } }, enabled = !loading) { Text(if (loading) "Aggiorno…" else "Aggiorna") }
-            TextButton({
-                store.setKey("")
-                OnlineJob.schedule(context, false)
-                Alarms.schedule(context)
-                Widget.update(context)
-                state = null
-                error = ""
-                connected = false
-            }) { Text("Rimuovi chiave") }
-        }
+        return
     }
-}
-
-@Composable
-private fun RankedPanel(ranked: Ranked, leagues: Leagues) = Panel {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Badge(R.drawable.ic_trophy, Slot.BUILDER.tint())
-        Column(Modifier.weight(1f)) {
-            Text(leagues.name(ranked.leagueId), style = MaterialTheme.typography.titleMedium)
+    val s = state
+    Columns {
+        if (error.isNotEmpty()) wide { Text(error, color = MaterialTheme.colorScheme.error) }
+        // Una guerra in corso scade prima della settimana classificata, quindi sta in cima.
+        if (s?.war != null) wide { WarPanel(s) }
+        if (s != null) {
+            ranked(s.ranked, leagues, now)
+            if (s.war == null) wide { WarPanel(s) }
+        }
+        wide {
+            Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+                Button({ scope.launch { refresh() } }, enabled = !loading) { Text(if (loading) "Aggiorno…" else "Aggiorna") }
+                TextButton({
+                    store.setKey("")
+                    OnlineJob.schedule(context, false)
+                    Alarms.schedule(context)
+                    Widget.update(context)
+                    state = null
+                    error = ""
+                    connected = false
+                }) { Text("Rimuovi chiave") }
+            }
+        }
+        if (s != null) wide {
             Text(
-                ranked.rank?.let { "Posizione $it nel gruppo" } ?: "Nessun gruppo questa settimana",
+                "Aggiornato ${clock(s.fetchedAt)}, con i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text("${ranked.trophies}", style = MaterialTheme.typography.titleLarge)
-            Text("trofei", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        wide { Unofficial() }
     }
-    val total = leagues.attacks(ranked.leagueId)
-    if (ranked.attacks == null) return@Panel
-    if (total == 0) return@Panel Text("Attacchi fatti: ${ranked.attacks}", style = MaterialTheme.typography.labelLarge)
-    val left = (total - ranked.attacks).coerceAtLeast(0)
-    Bar(1f - left.toFloat() / total)
-    Text(if (left == 0) "Attacchi della settimana completati" else "Attacchi da fare: $left su $total", style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable

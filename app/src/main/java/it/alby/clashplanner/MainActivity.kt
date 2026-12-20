@@ -122,7 +122,7 @@ internal fun App(village: Village?, names: Names, data: GameData, plans: PlanSto
                     else when (page) {
                         Page.HOME -> Running(village, jobs, names, now, resumes)
                         Page.PLAN -> PlanTab(village, jobs, names, data, settings, now) { settings = it; plans.save(it); Widget.update(context) }
-                        Page.WAR -> OnlineTab(onLevels)
+                        Page.WAR -> OnlineTab(now, onLevels)
                         Page.VILLAGE -> Levels(village, names, data)
                     }
                 }

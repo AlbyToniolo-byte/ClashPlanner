@@ -26,3 +26,7 @@ SOFTWARE.
 ```
 
 Le icone in `app/src/main/res/drawable` (esclusi `ic_fg`, `ic_tile` e `widget_bg`) riprendono le [Material Icons](https://github.com/google/material-design-icons) di Google, licenza [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+Le immagini in `app/src/main/assets/icons` sono di Supercell, copiate senza modifiche da [ClashKingAssets](https://github.com/ClashKingInc/ClashKingAssets), che ringraziamo. Sono usate secondo la [Fan Content Policy](https://supercell.com/en/fan-content-policy/) e non rientrano nella licenza del codice.
+
+This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy.

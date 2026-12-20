@@ -37,7 +37,8 @@ for (const kind of ['troops', 'spells', 'heroes', 'pets', 'equipment'])
 // Leghe classificate: l'API dà solo il nome inglese e non quanti attacchi spettano ogni settimana.
 // Leggende I ha regole proprie (8 sembra giornaliero): 0 significa totale settimanale non noto.
 const leagues = {};
-for (const l of data.league_tiers) leagues[l._id] = { name: text[l.TID?.name]?.IT || l.name, attacks: l._id === 105000036 ? 0 : l.battle_count ?? 0 };
+for (const l of data.league_tiers) leagues[l._id] = { name: text[l.TID?.name]?.IT || l.name, attacks: l._id === 105000036 ? 0 : l.battle_count ?? 0,
+  ...(l.promote_percentage != null && l.demote_percentage != null ? { promote: l.promote_percentage, demote: l.demote_percentage } : {}) };
 
 // Controllo su un valore noto da due fonti indipendenti: se fallisce è cambiato il formato o il bilanciamento.
 const check = upgrades[1000106]?.steps[11];

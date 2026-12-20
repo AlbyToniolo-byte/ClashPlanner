@@ -11,6 +11,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Base64
@@ -22,8 +23,47 @@ data class War(
     val start: Long, val end: Long, val attacksLeft: Int?,
 )
 
-/** [attacks] e [rank] sono null quando questa settimana non sei in un gruppo classificato. */
-data class Ranked(val leagueId: Int, val trophies: Int, val attacks: Int?, val rank: Int?)
+data class Battle(val opponent: String, val stars: Int, val percent: Int, val trophies: Int, val at: Long)
+data class Rival(val name: String, val trophies: Int, val me: Boolean)
+data class Week(val season: Long, val leagueId: Int, val trophies: Int, val place: Int, val attacks: Int)
+
+/**
+ * [attacks] e [rank] sono null quando questa settimana non sei in un gruppo classificato.
+ * [season] è l'inizio della settimana; [standings] va dal primo all'ultimo; battaglie e settimane dalla più recente.
+ */
+data class Ranked(
+    val leagueId: Int, val trophies: Int, val attacks: Int?, val rank: Int?, val season: Long = 0,
+    val standings: List<Rival> = emptyList(), val attackLog: List<Battle> = emptyList(), val defenseLog: List<Battle> = emptyList(),
+    val history: List<Week> = emptyList(),
+)
+
+const val WEEK = 7 * 86400L
+
+enum class Place { UP, STAY, DOWN }
+
+/** [up] e [down] sono quanti salgono e scendono. Le distanze sono in trofei: margine se già dentro la zona, altrimenti quanti ne mancano. */
+data class Zone(val place: Place, val up: Int, val down: Int, val toPromotion: Int?, val toDemotion: Int?)
+
+/**
+ * Dove finirebbe chi ha [mine] trofei se la settimana si chiudesse adesso. [trophies] va dal più alto al più basso.
+ * A pari trofei decide la distruzione, che l'API non riassume: per superare qualcuno si conta quindi un trofeo in più.
+ */
+fun zone(trophies: List<Int>, mine: Int, promote: Int?, demote: Int?): Zone? {
+    if (trophies.isEmpty() || promote == null || demote == null) return null
+    val size = trophies.size
+    val up = Math.round(size * promote / 100f)
+    val down = Math.round(size * demote / 100f)
+    val rank = 1 + trophies.count { it > mine }
+    val firstOut = trophies.getOrNull(up)
+    val lastIn = trophies.getOrNull(up - 1)
+    val lastSafe = trophies.getOrNull(size - down - 1)
+    val firstDown = if (down > 0) trophies.getOrNull(size - down) else null
+    return when {
+        rank <= up -> Zone(Place.UP, up, down, firstOut?.let { mine - it }, null)
+        down > 0 && rank > size - down -> Zone(Place.DOWN, up, down, lastIn?.let { it - mine + 1 }, lastSafe?.let { it - mine + 1 })
+        else -> Zone(Place.STAY, up, down, lastIn?.let { it - mine + 1 }, firstDown?.let { mine - it })
+    }
+}
 
 data class OnlineState(val ranked: Ranked, val war: War?, val warPrivate: Boolean, val fetchedAt: Long, val levels: Map<Int, Int> = emptyMap())
 
@@ -74,14 +114,27 @@ fun parseWar(json: JSONObject, clanTag: String, playerTag: String, league: Boole
 }
 
 /** Il gruppo non contiene la posizione: si ricava da quanti hanno più trofei. */
-fun parseRanked(player: JSONObject, group: JSONObject?): Ranked {
+fun parseRanked(player: JSONObject, group: JSONObject?, history: JSONObject? = null): Ranked {
     val members = group?.optJSONArray("members").objects()
-    val me = members.firstOrNull { it.optString("playerTag") == player.optString("tag") }
+    val tag = player.optString("tag")
+    val me = members.firstOrNull { it.optString("playerTag") == tag }
     val trophies = me?.optInt("leagueTrophies") ?: player.optInt("trophies")
+    val season = if (me == null) 0 else player.optLong("currentLeagueSeasonId")
+    fun log(key: String) = group?.optJSONArray(key).objects().map {
+        val at = runCatching { Instant.parse(it.getString("creationTime")).epochSecond }.getOrDefault(0L)
+        Battle(it.optString("opponentName"), it.optInt("stars"), it.optInt("destructionPercentage"), it.optInt("trophies"), at)
+    }.sortedByDescending { it.at }
     return Ranked(
         player.optJSONObject("leagueTier")?.optInt("id") ?: 0, trophies,
         me?.let { it.optInt("attackWinCount") + it.optInt("attackLoseCount") },
         me?.let { 1 + members.count { m -> m.optInt("leagueTrophies") > trophies } },
+        season,
+        members.map { Rival(it.optString("playerName"), it.optInt("leagueTrophies"), it.optString("playerTag") == tag) }
+            .sortedWith(compareBy({ -it.trophies }, { !it.me })),
+        log("attackLogs"), log("defenseLogs"),
+        history?.optJSONArray("items").objects()
+            .map { Week(it.optLong("leagueSeasonId"), it.optInt("leagueTierId"), it.optInt("leagueTrophies"), it.optInt("placement"), it.optInt("attackWins") + it.optInt("attackLosses")) }
+            .filter { it.season != season }.sortedByDescending { it.season },
     )
 }
 
@@ -105,6 +158,9 @@ fun fetchOnline(tag: String, now: Long, levels: (JSONObject) -> Map<Int, Int> = 
     val group = if (groupTag.isEmpty()) null
     else optional("/leaguegroup/${enc(groupTag)}/${player.optLong("currentLeagueSeasonId")}?playerTag=${enc(tag)}")
 
+    // Le settimane passate sono un di più: se non arrivano, il resto si vede comunque.
+    val history = try { get("/players/${enc(tag)}/leaguehistory") } catch (e: ApiException) { null }
+
     val clan = player.optJSONObject("clan")?.optString("tag").orEmpty()
     var war: War? = null
     var private = false
@@ -117,7 +173,7 @@ fun fetchOnline(tag: String, now: Long, levels: (JSONObject) -> Map<Int, Int> = 
         war = unlessPrivate { optional("/clans/${enc(clan)}/currentwar")?.let { parseWar(it, clan, tag, league = false) } }
             ?: unlessPrivate { leagueWar(clan, tag, ::enc, ::optional) }
     }
-    return OnlineState(parseRanked(player, group), war, private && war == null, now, levels(player))
+    return OnlineState(parseRanked(player, group, history), war, private && war == null, now, levels(player))
 }
 
 /** Nella lega il turno in corso è il penultimo estratto e l'ultimo è in preparazione: bastano quei due. */
@@ -131,6 +187,27 @@ private fun leagueWar(clan: String, tag: String, enc: (String) -> String, get: (
         tags.asSequence().mapNotNull { t -> get("/clanwarleagues/wars/${enc(t)}")?.let { parseWar(it, clan, tag, league = true) } }.firstOrNull()
     }
     return wars.firstOrNull { it.state == "inWar" } ?: wars.firstOrNull()
+}
+
+private fun <T> List<T>.json(fields: (T) -> List<Any>) = JSONArray().also { out -> forEach { out.put(JSONArray(fields(it))) } }
+private fun <T> JSONObject.list(key: String, read: (JSONArray) -> T) = getJSONArray(key).let { a -> (0 until a.length()).map { read(a.getJSONArray(it)) } }
+
+fun Ranked.toJson(): JSONObject {
+    fun battles(log: List<Battle>) = log.json { listOf(it.opponent, it.stars, it.percent, it.trophies, it.at) }
+    return JSONObject().put("league", leagueId).put("trophies", trophies).put("attacks", attacks).put("rank", rank).put("season", season)
+        .put("standings", standings.json { listOf(it.name, it.trophies, it.me) })
+        .put("attackLog", battles(attackLog)).put("defenseLog", battles(defenseLog))
+        .put("history", history.json { listOf(it.season, it.leagueId, it.trophies, it.place, it.attacks) })
+}
+
+fun rankedOf(o: JSONObject): Ranked {
+    fun battles(key: String) = o.list(key) { Battle(it.getString(0), it.getInt(1), it.getInt(2), it.getInt(3), it.getLong(4)) }
+    fun int(key: String) = if (o.has(key)) o.getInt(key) else null
+    return Ranked(
+        o.getInt("league"), o.getInt("trophies"), int("attacks"), int("rank"), o.getLong("season"),
+        o.list("standings") { Rival(it.getString(0), it.getInt(1), it.getBoolean(2)) }, battles("attackLog"), battles("defenseLog"),
+        o.list("history") { Week(it.getLong(0), it.getInt(1), it.getInt(2), it.getInt(3), it.getInt(4)) },
+    )
 }
 
 class OnlineStore(context: Context) {
@@ -147,7 +224,7 @@ class OnlineStore(context: Context) {
         val war = o.optJSONObject("war")?.let {
             War(it.getBoolean("league"), it.getString("state"), it.getString("opponent"), it.getInt("stars"), it.getInt("theirs"), it.getLong("start"), it.getLong("end"), it.int("left"))
         }
-        OnlineState(Ranked(o.getInt("leagueId"), o.getInt("trophies"), o.int("attacks"), o.int("rank")), war, o.getBoolean("private"), o.getLong("at"))
+        OnlineState(rankedOf(o.getJSONObject("ranked")), war, o.getBoolean("private"), o.getLong("at"))
     }.getOrNull()
 
     /** Livelli visti dall'API, solo se riguardano il giocatore [tag]. */
@@ -176,8 +253,7 @@ class OnlineStore(context: Context) {
             JSONObject().put("league", it.league).put("state", it.state).put("opponent", it.opponent).put("stars", it.stars)
                 .put("theirs", it.theirStars).put("start", it.start).put("end", it.end).put("left", it.attacksLeft)
         }
-        val json = JSONObject().put("leagueId", s.ranked.leagueId).put("trophies", s.ranked.trophies).put("attacks", s.ranked.attacks)
-            .put("rank", s.ranked.rank).put("war", war).put("private", s.warPrivate).put("at", s.fetchedAt)
+        val json = JSONObject().put("ranked", s.ranked.toJson()).put("war", war).put("private", s.warPrivate).put("at", s.fetchedAt)
         prefs.edit().putString("state", json.toString()).putString("error", "").apply()
     }
 }

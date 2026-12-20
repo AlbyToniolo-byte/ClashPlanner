@@ -30,7 +30,7 @@ fun Running(village: Village, jobs: List<Job>, names: Names, now: Long, resumes:
         if (ready.isNotEmpty()) {
             wide { Header("Da avviare adesso") }
             items(ready) {
-                Entry(it.slot.icon, it.slot.tint(), target(names[it.id], it.level), price(it), remaining(it.end - it.start), if (it.helped && it.slot == Slot.BUILDER) "Con apprendista" else "")
+                Entry(it.slot.icon, it.slot.tint(), target(names[it.id], it.level), price(it), remaining(it.end - it.start), if (it.helped && it.slot == Slot.BUILDER) "Con apprendista" else "", it.id)
             }
         }
         for ((slot, timers) in village.timers.groupBy { it.slot }.toSortedMap()) {
@@ -43,11 +43,12 @@ fun Running(village: Village, jobs: List<Job>, names: Names, now: Long, resumes:
                     // Con l'aiutante è una stima: il gioco mostra un tempo più lungo, senza i turni futuri.
                     if (helper) "Livello ${t.level}" else "Liv. ${t.level} → ${t.level + 1} · ${if (t.helped) "circa " else ""}${clock(t.endsAt)}",
                     if (helper && done) "pronto" else remaining(t.endsAt - now),
-                    if (t.helped) "Con aiutante" else "",
+                    if (t.helped) "Con aiutante" else "", t.id,
                 )
             }
         }
         wide { AutoImport(resumes) }
+        wide { Unofficial() }
     }
 }
 
@@ -61,9 +62,14 @@ private fun Hero(village: Village, names: Names, now: Long) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Violet).padding(24.dp)) {
         Text(if (next == null) "Nessun miglioramento in corso" else "Prossimo a finire", color = soft, style = MaterialTheme.typography.bodyMedium)
         if (next != null) {
-            Text(names[next.id], color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Text(remaining(next.endsAt - now), Modifier.padding(top = 8.dp), color = Gold, style = MaterialTheme.typography.headlineMedium)
-            Text((if (next.helped) "circa " else "") + clock(next.endsAt), color = soft, style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(names[next.id], color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    Text(remaining(next.endsAt - now), Modifier.padding(top = 8.dp), color = Gold, style = MaterialTheme.typography.headlineMedium)
+                    Text((if (next.helped) "circa " else "") + clock(next.endsAt), color = soft, style = MaterialTheme.typography.bodyMedium)
+                }
+                Picture(next.id, next.slot.icon, Color.White, 88)
+            }
         }
         Row(Modifier.padding(top = 24.dp), Arrangement.spacedBy(4.dp)) {
             repeat(total) { Box(Modifier.weight(1f).height(8.dp).background(if (it < busy) Gold else Color.White.copy(alpha = 0.2f), CircleShape)) }

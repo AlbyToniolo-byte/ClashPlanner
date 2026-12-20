@@ -1,147 +1,219 @@
 {
  "105000000": {
   "name": "Non in classifica",
-  "attacks": 0
+  "attacks": 0,
+  "promote": 0,
+  "demote": 0
  },
  "105000001": {
   "name": "Lega Scheletro (1)",
-  "attacks": 6
+  "attacks": 6,
+  "promote": 50,
+  "demote": 0
  },
  "105000002": {
   "name": "Lega Scheletro (2)",
-  "attacks": 6
+  "attacks": 6,
+  "promote": 50,
+  "demote": 5
  },
  "105000003": {
   "name": "Lega Scheletro (3)",
-  "attacks": 6
+  "attacks": 6,
+  "promote": 50,
+  "demote": 5
  },
  "105000004": {
   "name": "Lega Barbaro (4)",
-  "attacks": 6
+  "attacks": 6,
+  "promote": 50,
+  "demote": 5
  },
  "105000005": {
   "name": "Lega Barbaro (5)",
-  "attacks": 6
+  "attacks": 6,
+  "promote": 50,
+  "demote": 5
  },
  "105000006": {
   "name": "Lega Barbaro (6)",
-  "attacks": 6
+  "attacks": 6,
+  "promote": 50,
+  "demote": 5
  },
  "105000007": {
   "name": "Lega Arciere (7)",
-  "attacks": 8
+  "attacks": 8,
+  "promote": 50,
+  "demote": 5
  },
  "105000008": {
   "name": "Lega Arciere (8)",
-  "attacks": 8
+  "attacks": 8,
+  "promote": 40,
+  "demote": 10
  },
  "105000009": {
   "name": "Lega Arciere (9)",
-  "attacks": 8
+  "attacks": 8,
+  "promote": 40,
+  "demote": 10
  },
  "105000010": {
   "name": "Lega Stregone (10)",
-  "attacks": 8
+  "attacks": 8,
+  "promote": 35,
+  "demote": 10
  },
  "105000011": {
   "name": "Lega Stregone (11)",
-  "attacks": 8
+  "attacks": 8,
+  "promote": 40,
+  "demote": 15
  },
  "105000012": {
   "name": "Lega Stregone (12)",
-  "attacks": 8
+  "attacks": 8,
+  "promote": 35,
+  "demote": 15
  },
  "105000013": {
   "name": "Lega Valchiria (13)",
-  "attacks": 10
+  "attacks": 10,
+  "promote": 30,
+  "demote": 15
  },
  "105000014": {
   "name": "Lega Valchiria (14)",
-  "attacks": 10
+  "attacks": 10,
+  "promote": 40,
+  "demote": 15
  },
  "105000015": {
   "name": "Lega Valchiria (15)",
-  "attacks": 10
+  "attacks": 10,
+  "promote": 35,
+  "demote": 15
  },
  "105000016": {
   "name": "Lega Strega (16)",
-  "attacks": 10
+  "attacks": 10,
+  "promote": 30,
+  "demote": 15
  },
  "105000017": {
   "name": "Lega Strega (17)",
-  "attacks": 10
+  "attacks": 10,
+  "promote": 40,
+  "demote": 15
  },
  "105000018": {
   "name": "Lega Strega (18)",
-  "attacks": 10
+  "attacks": 10,
+  "promote": 35,
+  "demote": 15
  },
  "105000019": {
   "name": "Lega Golem (19)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 30,
+  "demote": 15
  },
  "105000020": {
   "name": "Lega Golem (20)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 35,
+  "demote": 20
  },
  "105000021": {
   "name": "Lega Golem (21)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 30,
+  "demote": 20
  },
  "105000022": {
   "name": "Lega P.E.K.K.A (22)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 30,
+  "demote": 20
  },
  "105000023": {
   "name": "Lega P.E.K.K.A (23)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 35,
+  "demote": 20
  },
  "105000024": {
   "name": "Lega P.E.K.K.A (24)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 30,
+  "demote": 20
  },
  "105000025": {
   "name": "Lega Titano (25)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 25,
+  "demote": 20
  },
  "105000026": {
   "name": "Lega Titano (26)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 35,
+  "demote": 20
  },
  "105000027": {
   "name": "Lega Titano (27)",
-  "attacks": 12
+  "attacks": 12,
+  "promote": 30,
+  "demote": 20
  },
  "105000028": {
   "name": "Lega Drago (28)",
-  "attacks": 14
+  "attacks": 14,
+  "promote": 25,
+  "demote": 20
  },
  "105000029": {
   "name": "Lega Drago (29)",
-  "attacks": 14
+  "attacks": 14,
+  "promote": 20,
+  "demote": 20
  },
  "105000030": {
   "name": "Lega Drago (30)",
-  "attacks": 14
+  "attacks": 14,
+  "promote": 20,
+  "demote": 20
  },
  "105000031": {
   "name": "Lega Elettro (31)",
-  "attacks": 18
+  "attacks": 18,
+  "promote": 20,
+  "demote": 20
  },
  "105000032": {
   "name": "Lega Elettro (32)",
-  "attacks": 18
+  "attacks": 18,
+  "promote": 20,
+  "demote": 20
  },
  "105000033": {
   "name": "Lega Elettro (33)",
-  "attacks": 18
+  "attacks": 18,
+  "promote": 15,
+  "demote": 15
  },
  "105000034": {
   "name": "Lega Leggende III",
-  "attacks": 24
+  "attacks": 24,
+  "promote": 5,
+  "demote": 15
  },
  "105000035": {
   "name": "Lega Leggende II",
-  "attacks": 30
+  "attacks": 30,
+  "promote": 3,
+  "demote": 15
  },
  "105000036": {
   "name": "Lega Leggende I",

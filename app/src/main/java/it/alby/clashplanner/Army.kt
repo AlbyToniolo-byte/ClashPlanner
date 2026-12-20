@@ -1,11 +1,23 @@
 package it.alby.clashplanner
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 /** [air] vale per il Gran sorvegliante, l'unico che cambia tra terra e aria. */
 data class ArmyHero(val id: Int, val air: Boolean, val pet: Int?, val gear: List<Int>)
 data class ArmyUnit(val id: Int, val count: Int)
 data class Army(val code: String, val heroes: List<ArmyHero>, val troops: List<ArmyUnit>, val spells: List<ArmyUnit>, val castleTroops: List<ArmyUnit>, val castleSpells: List<ArmyUnit>) {
     val url get() = "https://link.clashofclans.com/en?action=CopyArmy&army=$code"
 }
+
+data class SavedArmy(val name: String, val url: String)
+
+/** Lo stesso esercito salvato di nuovo cambia nome e resta al suo posto, invece di comparire due volte. */
+fun List<SavedArmy>.with(army: SavedArmy) = if (any { it.url == army.url }) map { if (it.url == army.url) army else it } else this + army
+
+fun List<SavedArmy>.toJson() = JSONArray(map { JSONObject().put("name", it.name).put("url", it.url) }).toString()
+
+fun savedArmies(json: String) = JSONArray(json).let { a -> List(a.length()) { a.getJSONObject(it).run { SavedArmy(getString("name"), getString("url")) } } }
 
 private val LINK = Regex("""https?://link\.clashofclans\.com/\S*""", RegexOption.IGNORE_CASE)
 private val CODE = Regex("""[?&]army=([^&#\s]+)""")

@@ -45,10 +45,11 @@ fun Levels(village: Village, names: Names, data: GameData) {
     val leagues = remember { Leagues(context) }
     val store = remember { Store(context) }
     var link by rememberSaveable { mutableStateOf(store.army) }
+    var armies by remember { mutableStateOf(store.armies) }
     Columns {
         wide { Choice(GROUPS.keys.toList(), group, { it }) { group = it } }
         if (group == PROGRESS) progress(village, data, names, diary, ranked, leagues)
-        if (group == ARMY_LINK) army(link, village, names) {
+        if (group == ARMY_LINK) army(link, armies, village, names, { armies = it; store.armies = it }) {
             link = it
             if (it.isBlank() || parseArmy(it) != null) store.army = it // un link sbagliato non cancella l'ultimo buono
         }

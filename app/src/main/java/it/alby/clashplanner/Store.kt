@@ -31,6 +31,10 @@ class Store(private val context: Context) {
         get() = prefs.getString("army", null).orEmpty()
         set(v) = prefs.edit().putString("army", v).apply()
 
+    var armies: List<SavedArmy>
+        get() = savedArmies(prefs.getString("armies", null) ?: "[]")
+        set(v) = prefs.edit().putString("armies", v.toJson()).apply()
+
     /** Funziona solo con una nostra finestra in primo piano: Android nega gli appunti alle app in background. */
     fun importClipboard(): ImportResult {
         val clipboard = context.getSystemService(ClipboardManager::class.java)

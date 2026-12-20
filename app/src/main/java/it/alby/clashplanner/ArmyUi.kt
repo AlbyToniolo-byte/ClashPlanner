@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -16,10 +17,16 @@ import androidx.core.net.toUri
 
 private const val WARDEN = 28000002
 
-fun LazyGridScope.army(link: String, village: Village, names: Names, onLink: (String) -> Unit) {
+fun LazyGridScope.army(link: String, saved: List<SavedArmy>, village: Village, names: Names, onSaved: (List<SavedArmy>) -> Unit, onLink: (String) -> Unit) {
     val army = parseArmy(link)
     val levels = village.sections.values.flatten().associate { it.id to it.level }
-    wide { LinkField(link, army, onLink) }
+    wide { LinkField(link, army, saved, onSaved, onLink) }
+    if (saved.isNotEmpty()) wide {
+        Column {
+            Header("Salvati")
+            Choice(saved, saved.find { it.url == army?.url }, { it?.name.orEmpty() }) { onLink(it!!.url) }
+        }
+    }
     if (army == null) return
     if (army.heroes.isNotEmpty()) wide { Header("Eroi") }
     items(army.heroes) { hero ->
@@ -54,21 +61,37 @@ private fun UnitRow(id: Int, name: String, note: String?, size: Int = 48, count:
     }
 
 @Composable
-private fun LinkField(link: String, army: Army?, onLink: (String) -> Unit) = Panel {
+private fun LinkField(link: String, army: Army?, saved: List<SavedArmy>, onSaved: (List<SavedArmy>) -> Unit, onLink: (String) -> Unit) = Panel {
     val context = LocalContext.current
+    var editing by rememberSaveable(army?.url) { mutableStateOf(false) } // cambiando esercito il nome in corso non vale più
+    val known = saved.find { it.url == army?.url }
     val wrong = link.isNotBlank() && army == null
     OutlinedTextField(
         link, onLink, Modifier.fillMaxWidth(), label = { Text("Link dell'esercito") }, singleLine = true, isError = wrong,
         supportingText = { Text(if (wrong) "Non è un link «Copia esercito» valido" else "Nel gioco: condividi un esercito e copia il link") },
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton({
             val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
             onLink(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim())
         }) { Text("Incolla") }
+        if (army != null && !editing) FilledTonalButton({ editing = true }) { Text(if (known == null) "Salva" else "Modifica") }
         if (army != null) OutlinedButton({
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, army.url.toUri())) }
                 .onFailure { Toast.makeText(context, "Nessuna app può aprire il link", Toast.LENGTH_LONG).show() }
         }) { Text("Apri nel gioco") }
+    }
+    if (editing && army != null) NameField(known, { editing = false }, { onSaved(saved - known!!) }) { onSaved(saved.with(SavedArmy(it, army.url))) }
+}
+
+/** Eliminare sta qui dentro, e non accanto al nome, per non farlo con un tocco per sbaglio. */
+@Composable
+private fun NameField(known: SavedArmy?, onClose: () -> Unit, onDelete: () -> Unit, onSave: (String) -> Unit) {
+    var name by rememberSaveable(known) { mutableStateOf(known?.name.orEmpty()) }
+    OutlinedTextField(name, { name = it.take(30) }, Modifier.fillMaxWidth(), label = { Text("Nome dell'esercito") }, singleLine = true)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton({ onSave(name.trim()); onClose() }, enabled = name.isNotBlank()) { Text("Conferma") }
+        TextButton(onClose) { Text("Annulla") }
+        if (known != null) TextButton({ onDelete(); onClose() }) { Text("Elimina", color = MaterialTheme.colorScheme.error) }
     }
 }

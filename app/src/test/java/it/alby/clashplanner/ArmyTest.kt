@@ -43,4 +43,12 @@ class ArmyTest {
             base, "${base}u1x", "${base}u1x0z5", "${base}h0q1", "${base}u99999999999x0")
         for (text in bad) assertNull(text, parseArmy(text))
     }
+
+    @Test fun `salva piu eserciti e rinomina senza doppioni`() {
+        val saved = emptyList<SavedArmy>().with(SavedArmy("Draghi \"aria\"", "a")).with(SavedArmy("Golem", "b")).with(SavedArmy("Draghi", "a"))
+        assertEquals(listOf(SavedArmy("Draghi", "a"), SavedArmy("Golem", "b")), saved)
+        val odd = listOf(SavedArmy("Più \"forte\" 🐉", parseArmy("${base}u1x0")!!.url))
+        assertEquals(odd, savedArmies(odd.toJson()))
+        assertEquals(emptyList<SavedArmy>(), savedArmies("[]"))
+    }
 }

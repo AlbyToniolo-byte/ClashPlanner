@@ -20,11 +20,11 @@ fun List<SavedArmy>.toJson() = JSONArray(map { JSONObject().put("name", it.name)
 fun savedArmies(json: String) = JSONArray(json).let { a -> List(a.length()) { a.getJSONObject(it).run { SavedArmy(getString("name"), getString("url")) } } }
 
 /**
- * In quanti eserciti serve ogni truppa, incantesimo o animale, contando una volta sola chi compare più volte nello stesso.
+ * In quanti eserciti serve ogni truppa, incantesimo, animale o equipaggiamento, contando una volta sola chi compare più volte nello stesso.
  * Il castello è escluso: le sue truppe le dona il clan, al livello di chi dona.
  */
 fun armyUses(armies: List<SavedArmy>, bases: Map<Int, List<Int>>): Map<Int, Int> = armies.mapNotNull { parseArmy(it.url) }.flatMap { army ->
-    val ids = (army.troops + army.spells).map { it.id } + army.heroes.mapNotNull { it.pet }
+    val ids = (army.troops + army.spells).map { it.id } + army.heroes.flatMap { it.gear + listOfNotNull(it.pet) }
     ids.flatMap { bases[it].orEmpty() + it }.toSet()
 }.groupingBy { it }.eachCount()
 

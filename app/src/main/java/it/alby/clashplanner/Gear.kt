@@ -22,10 +22,10 @@ data class GearJob(val id: Int, val hero: Int, val level: Int, val max: Int, val
 private const val SMITHY = 1000070
 
 /**
- * Prima i preferiti, perché solo chi gioca sa quali usa. Poi i più avanzati: sono quelli su cui hai già speso.
+ * Prima i preferiti, perché solo chi gioca sa quali usa, poi quelli presenti in più eserciti salvati ([uses]). Poi i più avanzati: sono quelli su cui hai già speso.
  * Gli equipaggiamenti si migliorano all'istante, quindi contano i minerali e non il tempo.
  */
-fun gearPlan(village: Village, data: GameData, favourites: Set<Int>): List<GearJob> {
+fun gearPlan(village: Village, data: GameData, favourites: Set<Int>, uses: Map<Int, Int> = emptyMap()): List<GearJob> {
     val buildings = village.sections["buildings"].orEmpty()
     fun level(id: Int) = buildings.filter { it.id == id }.maxOfOrNull { it.level } ?: 0
     val smithy = level(SMITHY)
@@ -35,12 +35,14 @@ fun gearPlan(village: Village, data: GameData, favourites: Set<Int>): List<GearJ
         val steps = gear.steps.filter { it.level > item.level && it.smithy <= smithy && it.townHall <= townHall }
         if (steps.isEmpty()) return@mapNotNull null
         GearJob(item.id, gear.hero, item.level, steps.last().level, steps.first().cost, steps.fold(Ores()) { sum, s -> sum + s.cost })
-    }.sortedWith(compareBy({ it.id !in favourites }, { -it.level }, { it.id }))
+    }.sortedWith(compareBy({ it.id !in favourites }, { -(uses[it.id] ?: 0) }, { -it.level }, { it.id }))
 }
 
-fun LazyGridScope.gear(village: Village, data: GameData, names: Names, settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
-    val jobs = gearPlan(village, data, settings.favourites)
-    val mine = jobs.filter { it.id in settings.favourites }
+fun LazyGridScope.gear(village: Village, data: GameData, names: Names, settings: PlanSettings, uses: Map<Int, Int>, onChange: (PlanSettings) -> Unit) {
+    val jobs = gearPlan(village, data, settings.favourites, uses)
+    val starred = jobs.filter { it.id in settings.favourites }
+    // Senza stelle, quelli degli eserciti salvati dicono già che cosa usi.
+    val mine = starred.ifEmpty { jobs.filter { it.id in uses } }
     if (village.sections["equipment"].orEmpty().isNotEmpty()) wide {
         Panel {
             val done = completion(village, data).last()
@@ -51,7 +53,7 @@ fun LazyGridScope.gear(village: Village, data: GameData, names: Names, settings:
     wide {
         Panel {
             Text(
-                when { jobs.isEmpty() -> "Equipaggiamenti già al massimo"; mine.isEmpty() -> "Per portare tutto al massimo"; else -> "Per portare al massimo i preferiti" },
+                when { jobs.isEmpty() -> "Equipaggiamenti già al massimo"; mine.isEmpty() -> "Per portare tutto al massimo"; starred.isEmpty() -> "Per portare al massimo quelli dei tuoi eserciti"; else -> "Per portare al massimo i preferiti" },
                 style = MaterialTheme.typography.titleMedium,
             )
             if (jobs.isNotEmpty()) OreRow(mine.ifEmpty { jobs }.fold(Ores()) { sum, j -> sum + j.total })
@@ -65,16 +67,17 @@ fun LazyGridScope.gear(village: Village, data: GameData, names: Names, settings:
             )
         }
     }
-    items(jobs) { GearRow(it, names, settings, onChange) }
+    items(jobs) { GearRow(it, names, settings, uses[it.id] ?: 0, onChange) }
 }
 
 @Composable
-private fun GearRow(job: GearJob, names: Names, settings: PlanSettings, onChange: (PlanSettings) -> Unit) = Panel {
+private fun GearRow(job: GearJob, names: Names, settings: PlanSettings, armies: Int, onChange: (PlanSettings) -> Unit) = Panel {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Picture(job.id, R.drawable.ic_build, Slot.LAB.tint())
         Column(Modifier.weight(1f)) {
             Text(names[job.id], style = MaterialTheme.typography.titleMedium)
             Text("${names[job.hero]} · liv. ${job.level} su ${job.max}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            inArmies(armies)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Slot.LAB.tint()) }
         }
         Star(job.id, settings, onChange)
     }

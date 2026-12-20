@@ -78,6 +78,14 @@ class DiaryTest {
         assertTrue(jobs[0].total.shiny > jobs[0].next.shiny)
     }
 
+    @Test fun `equipaggiamenti prima la stella poi quelli usati in piu eserciti`() {
+        val v = village("#A", "buildings" to listOf(Item(1000001, 19, 1), Item(1000070, 10, 1)),
+            "equipment" to listOf(Item(90000000, 14, 1), Item(90000001, 13, 1), Item(90000002, 12, 1), Item(90000003, 11, 1)))
+        assertEquals(listOf(90000000, 90000001, 90000002, 90000003), gearPlan(v, data, emptySet()).map { it.id }) // per livello
+        val jobs = gearPlan(v, data, setOf(90000003), mapOf(90000001 to 1, 90000002 to 2))
+        assertEquals(listOf(90000003, 90000002, 90000001, 90000000), jobs.map { it.id })
+    }
+
     @Test fun `aspetto del livello piu vicino`() {
         assertEquals(5, closest(listOf(1, 3, 5), 9))
         assertEquals(3, closest(listOf(1, 3, 5), 4))

@@ -78,7 +78,7 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
         }
         wide { Options(settings, onChange) }
         if (choice != null) wide { Choice(choices, choice, { it }) { chosen = it } }
-        if (choice == GEAR) gear(village, data, names, settings, onChange)
+        if (choice == GEAR) gear(village, data, names, settings, uses, onChange)
         slots.firstOrNull { short(it) == choice }?.let { slot ->
             // I lavori lontani cambieranno a ogni esportazione, quindi partono nascosti. Vanno però annunciati: altrimenti sembrano dimenticati.
             val queue = jobs.filter { it.slot == slot }
@@ -95,13 +95,15 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
 /** Spazi non separabili: freccia e livello non restano soli a capo. */
 fun target(name: String, level: Int) = "$name\u00A0→\u00A0$level"
 
+fun inArmies(count: Int) = when (count) { 0 -> null; 1 -> "In 1 esercito"; else -> "In $count eserciti" }
+
 fun price(job: Job) = "${NUMBER.format(job.cost)} ${RESOURCES[job.resource] ?: job.resource}"
 
 @Composable
 private fun JobRow(job: Job, now: Long, names: Names, settings: PlanSettings, armies: Int, onChange: (PlanSettings) -> Unit) {
     // L'assistente segue sempre il laboratorio: va indicato solo a chi dare l'apprendista.
     val notes = listOfNotNull(if (job.discount > 0) "Pass −${job.discount}%" else null, if (job.helped && job.slot == Slot.BUILDER) "Con apprendista" else null,
-        if (armies > 0) (if (armies == 1) "In 1 esercito" else "In $armies eserciti") else null)
+        inArmies(armies))
     Entry(
         job.slot.icon, job.slot.tint(), target(names[job.id], job.level),
         "${if (job.start <= now) "Adesso" else clock(job.start)}\n${price(job)}", remaining(job.end - job.start), notes.joinToString(" · "), job.id, job.level - 1,

@@ -55,7 +55,7 @@ class ArmyTest {
     @Test fun `conta gli eserciti che usano ogni truppa`() {
         val bases = GameData(File("src/main/assets/upgrades.json").readText()).bases
         // 26 superbarbaro, 195 squadra di barbari e arcieri. Il drago (8) è solo nel castello.
-        val armies = listOf("h0p4u1x26-2x0s1x2i1x8", "h1p4u1x195", "u3x1").mapIndexed { i, code -> SavedArmy("$i", base + code) }
-        assertEquals(mapOf(4000026 to 1, 4000000 to 2, 26000002 to 1, 73000004 to 2, 4000195 to 1, 4000001 to 2), armyUses(armies, bases))
+        val armies = listOf("h0p4e8_14u1x26-2x0s1x2i1x8", "h0p4e8u1x195", "u3x1").mapIndexed { i, code -> SavedArmy("$i", base + code) }
+        assertEquals(mapOf(4000026 to 1, 4000000 to 2, 26000002 to 1, 73000004 to 2, 90000008 to 2, 90000014 to 1, 4000195 to 1, 4000001 to 2), armyUses(armies, bases))
     }
 }

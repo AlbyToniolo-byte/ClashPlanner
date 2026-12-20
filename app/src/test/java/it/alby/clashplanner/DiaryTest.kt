@@ -83,4 +83,14 @@ class DiaryTest {
         assertEquals(3, closest(listOf(1, 3, 5), 4))
         assertEquals(1, closest(listOf(1, 3, 5), 0))
     }
+
+    @Test fun `il municipio ha una data solo se il diario lo vede salire`() {
+        fun th(level: Int) = village("#A", "buildings" to listOf(Item(1000001, level, 1)))
+        val utc = java.time.ZoneId.of("UTC")
+        val first = (null as Diary?).update(th(18), listOf(0, 0, 0, 0), 10 * 86400L, utc)
+        assertEquals(null, first.townHallDay(18, utc)) // c'era già: la data non si conosce
+        val second = first.update(th(19), listOf(0, 0, 0, 0), 40 * 86400L, utc).update(th(19), listOf(0, 0, 0, 0), 50 * 86400L, utc)
+        assertEquals(40L, second.townHallDay(19, utc))
+        assertEquals(listOf("da oggi", "1 giorno", "33 giorni"), listOf(0L, 1L, 33L).map(::elapsed))
+    }
 }

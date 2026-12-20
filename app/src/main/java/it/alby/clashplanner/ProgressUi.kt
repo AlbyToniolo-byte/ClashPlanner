@@ -5,10 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.LocalDate
@@ -19,11 +20,14 @@ import java.util.Locale
 
 private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ITALIAN)
 private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN)
+private val FULL_DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ITALIAN)
+private const val DAY_MILLIS = 86_400_000L
 private fun date(seconds: Long): LocalDate = Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault()).toLocalDate()
 fun percent(thousandths: Int) = String.format(Locale.ITALIAN, "%.1f%%", thousandths / 10f)
 
 fun LazyGridScope.progress(village: Village, data: GameData, names: Names, diary: Diary?, ranked: Ranked?, leagues: Leagues) {
     item { Completion(village, data, diary) }
+    item { TownHallAge(village, diary) }
     item { Gained(diary) }
     val recent = diary?.gains.orEmpty().takeLast(10).reversed()
     if (recent.isNotEmpty()) wide { Recent(recent, names) }
@@ -45,6 +49,49 @@ private fun Completion(village: Village, data: GameData, diary: Diary?) = Panel 
         if (before != null && change != 0) Soft("${if (change > 0) "+" else "−"}${percent(Math.abs(change))} dal ${DAY.format(LocalDate.ofEpochDay(before.day))}")
     }
     Soft("Calcolato sui tempi di miglioramento, mura escluse. Per gli equipaggiamenti valgono i minerali lucenti.")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TownHallAge(village: Village, diary: Diary?) {
+    val level = village.sections["buildings"]?.firstOrNull { it.id == TOWN_HALL }?.level ?: return
+    val context = LocalContext.current
+    val store = remember { DiaryStore(context) }
+    var chosen by remember(village.tag, level) { mutableStateOf(store.townHallDay(village.tag, level)) }
+    var asking by remember { mutableStateOf(false) }
+    val today = LocalDate.now().toEpochDay()
+    val day = chosen ?: diary?.townHallDay(level)
+    Panel(onClick = { asking = true }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Al municipio $level", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            if (day != null) Text(elapsed(today - day), style = MaterialTheme.typography.titleMedium)
+        }
+        Row {
+            Box(Modifier.weight(1f)) { Soft(if (day == null) "Il gioco non dice da quando: indica tu la data." else "Dal ${FULL_DAY.format(LocalDate.ofEpochDay(day))}") }
+            Text(if (day == null) "Indica" else "Modifica", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+    if (!asking) return
+    // Il calendario lavora in millisecondi UTC, qui bastano i giorni.
+    val picker = rememberDatePickerState((day ?: today) * DAY_MILLIS, selectableDates = object : SelectableDates {
+        override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= today * DAY_MILLIS
+    })
+    DatePickerDialog(
+        onDismissRequest = { asking = false },
+        confirmButton = {
+            TextButton({
+                picker.selectedDateMillis?.let { (it / DAY_MILLIS).let { d -> store.setTownHallDay(village.tag, level, d); chosen = d } }
+                asking = false
+            }) { Text("Salva") }
+        },
+        dismissButton = { TextButton({ asking = false }) { Text("Annulla") } },
+    ) { DatePicker(picker, title = { Text("Da quando sei al municipio $level", Modifier.padding(24.dp, 16.dp, 12.dp, 0.dp)) }) }
+}
+
+internal fun elapsed(days: Long) = when {
+    days <= 0 -> "da oggi"
+    days == 1L -> "1 giorno"
+    else -> "$days giorni"
 }
 
 @Composable

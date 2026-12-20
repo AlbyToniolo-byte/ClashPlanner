@@ -71,6 +71,10 @@ fun Diary.comparison(today: Long, zone: ZoneId = ZoneId.systemDefault()): Point?
     return usable.lastOrNull { it.day <= today - 30 } ?: usable.firstOrNull()
 }
 
+/** Giorno in cui il diario ha visto arrivare il municipio al livello [level]; null se c'era già dalla prima lettura. */
+fun Diary.townHallDay(level: Int, zone: ZoneId = ZoneId.systemDefault()): Long? =
+    gains.lastOrNull { it.id == TOWN_HALL && it.level == level }?.let { Instant.ofEpochSecond(it.at).atZone(zone).toLocalDate().toEpochDay() }
+
 fun Diary.toJson(): JSONObject = JSONObject().put("tag", tag).put("since", since)
     .put("levels", JSONObject().also { o -> levels.forEach { (id, l) -> o.put("$id", JSONArray(l)) } })
     .put("gains", JSONArray().also { a -> gains.forEach { a.put(JSONArray(listOf(it.at, it.id, it.level, it.count, it.steps))) } })
@@ -91,6 +95,10 @@ class DiaryStore(context: Context) {
     private val prefs = context.getSharedPreferences("diary", Context.MODE_PRIVATE)
     fun load(): Diary? = runCatching { diaryOf(JSONObject(prefs.getString("diary", null) ?: return null)) }.getOrNull()
     fun save(d: Diary) = prefs.edit().putString("diary", d.toJson().toString()).apply()
+
+    /** Data inserita a mano: né l'esportazione né l'API dicono quando è iniziato un municipio. Al livello successivo non vale più. */
+    fun townHallDay(tag: String, level: Int): Long? = prefs.getLong("townHall $tag $level", 0).takeIf { it > 0 }
+    fun setTownHallDay(tag: String, level: Int, day: Long) = prefs.edit().putLong("townHall $tag $level", day).apply()
 
     companion object {
         /** Da chiamare dopo ogni importazione o lettura dell'API: i livelli non hanno una data, vale quella in cui li vediamo. */

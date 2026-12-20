@@ -48,4 +48,11 @@ class VillageTest {
 
     @Test fun `formatta il tempo rimasto`() =
         assertEquals(listOf("finito", "1m", "8h 20m", "9g 6h", "8g"), listOf(0L, 5, 30000, 800000, 691200).map(::remaining))
+
+    @Test fun `un equipaggiamento non ancora uscito resta nascosto finche e a livello 1`() {
+        fun ids(level: Int) = parseVillage("""{"tag":"#A","timestamp":1,"buildings":[],"equipment":[{"data":90000062,"lvl":$level},{"data":90000050,"lvl":1}]}""")!!
+            .sections.getValue("equipment").map { it.id }
+        assertEquals(listOf(90000050), ids(1)) // gli altri a livello 1 restano
+        assertEquals(listOf(90000050, 90000062), ids(2))
+    }
 }

@@ -22,6 +22,12 @@ private val SLOTS = mapOf(
     "helpers" to Slot.HELPER,
 )
 
+/**
+ * Equipaggiamenti non ancora annunciati, che l'esportazione elenca lo stesso a livello 1 (visto il 20/12/2026).
+ * Un livello più alto significa che sono usciti davvero, e allora si mostrano.
+ */
+private val UNRELEASED = setOf(90000062)
+
 /** Restituisce null se il testo non è un'esportazione: negli appunti può esserci qualsiasi cosa. */
 fun parseVillage(text: String): Village? {
     // Il testo può avere un'intestazione prima del JSON, a seconda di come è stato copiato.
@@ -37,7 +43,7 @@ fun parseVillage(text: String): Village? {
     for (key in root.keys()) {
         val array = root.optJSONArray(key) ?: continue
         collectTimers(array, SLOTS[key] ?: Slot.OTHER, at, timers)
-        val items = array.objects().filter { it.has("data") && it.has("lvl") }
+        val items = array.objects().filter { it.has("data") && it.has("lvl") && !(it.getInt("data") in UNRELEASED && it.getInt("lvl") <= 1) }
             .map { Item(it.getInt("data"), it.getInt("lvl"), it.optInt("cnt", 1)) }
         if (items.isNotEmpty()) sections[key] = items
             .groupBy { it.id to it.level }

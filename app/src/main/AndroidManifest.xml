@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Da Android 11 senza questo l'app non vede il gioco e non può aprirlo. -->
+    <queries>
+        <package android:name="com.supercell.clashofclans" />
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -27,6 +31,13 @@
             android:name=".ImportActivity"
             android:excludeFromRecents="true"
             android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Transparent" />
+        <activity
+            android:name=".OpenGameActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
             android:taskAffinity=""
             android:theme="@style/Transparent" />
         <service

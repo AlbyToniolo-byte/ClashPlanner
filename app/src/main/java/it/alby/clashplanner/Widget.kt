@@ -1,11 +1,9 @@
 package it.alby.clashplanner
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 
@@ -34,10 +32,7 @@ class Widget : AppWidgetProvider() {
             val war = OnlineStore(context).load()?.war?.takeIf { it.end > now() && (it.attacksLeft ?: 0) > 0 }
             views.setViewVisibility(R.id.war, if (war == null) View.GONE else View.VISIBLE)
             if (war != null) views.setTextViewText(R.id.war, "Guerra: ${warLine(war, now())}")
-            views.setOnClickPendingIntent(
-                R.id.root,
-                PendingIntent.getActivity(context, 3, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
-            )
+            views.setOnClickPendingIntent(R.id.root, OpenGameActivity.pending(context))
             return views
         }
 

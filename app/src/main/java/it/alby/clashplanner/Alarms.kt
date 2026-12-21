@@ -71,7 +71,7 @@ object Alarms {
     private fun notify(context: Context, tag: String, id: Long, title: String, text: String, picture: Bitmap? = null, short: String = text.lines().last()) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Miglioramenti e battaglie", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = OpenGameActivity.pending(context)
         manager.notify(
             tag, id.toInt(),
             Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_tile).setLargeIcon(picture).setContentTitle(title)

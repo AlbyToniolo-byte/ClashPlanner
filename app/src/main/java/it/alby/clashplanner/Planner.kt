@@ -3,6 +3,7 @@ package it.alby.clashplanner
 import android.content.Context
 import org.json.JSONObject
 import java.time.Instant
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 
@@ -51,6 +52,7 @@ class GameData(json: String) {
 /**
  * [passMonths] sono i mesi con il Pass Oro, acquistato o previsto; [discount] è la percentuale già sbloccata nel mese corrente.
  * [freeInLeague] tiene gli eroi disponibili nei giorni della lega tra clan.
+ * [onlyActive] fa partire i lavori solo tra [activeFrom] e [activeTo], esclusa; se la fine precede l'inizio la fascia passa la mezzanotte.
  */
 data class PlanSettings(
     val passMonths: Set<YearMonth> = emptySet(),
@@ -58,7 +60,32 @@ data class PlanSettings(
     val maxHeroes: Int = 2,
     val favourites: Set<Int> = emptySet(),
     val freeInLeague: Boolean = false,
+    val onlyActive: Boolean = false,
+    val activeFrom: LocalTime = LocalTime.of(8, 0),
+    val activeTo: LocalTime = LocalTime.of(23, 0),
 )
+
+private fun PlanSettings.active(at: Long, zone: ZoneId): Boolean {
+    val time = Instant.ofEpochSecond(at).atZone(zone).toLocalTime()
+    return when {
+        !onlyActive || activeFrom == activeTo -> true
+        activeFrom < activeTo -> time >= activeFrom && time < activeTo
+        else -> time >= activeFrom || time < activeTo
+    }
+}
+
+/** Primo momento, da [at] in poi, in cui si può avviare un lavoro: [at] stesso se si è già nella fascia. */
+fun PlanSettings.opening(at: Long, zone: ZoneId): Long {
+    if (active(at, zone)) return at
+    val today = Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
+    val openings = (0L..2L).flatMap { day ->
+        val local = today.plusDays(day).atTime(activeFrom)
+        zone.rules.getValidOffsets(local).map { local.toEpochSecond(it) } // due quando l'ora si ripete, nessuno quando si salta
+    }
+    // Al cambio dell'ora l'orologio può entrare nella fascia senza passare dall'inizio.
+    val change = zone.rules.nextTransition(Instant.ofEpochSecond(at))?.toEpochSecond()
+    return (openings + listOfNotNull(change)).filter { it > at && active(it, zone) }.min()
+}
 
 /**
  * Giorni del mese in cui si può attaccare in lega. Ogni clan parte quando si iscrive: le iscrizioni aprono il 1° e durano due giorni,
@@ -81,6 +108,15 @@ fun leagueEnd(start: Long, end: Long, zone: ZoneId): Long? {
 /** Costo, per risorsa, dei lavori che partono nei prossimi [days] giorni. */
 fun needed(jobs: List<Job>, now: Long, days: Int): Map<String, Long> =
     jobs.filter { it.start < now + days * 86400L }.groupBy { it.resource }.mapValues { (_, same) -> same.sumOf { it.cost } }
+
+/**
+ * Lavori da mostrare come prossima mossa. Fuori dalle ore attive niente parte adesso: valgono quelli della riapertura
+ * o, se allora sono ancora tutti occupati, i primi a partire dopo.
+ */
+fun nextMoves(jobs: List<Job>, now: Long, opening: Long): List<Job> {
+    val until = if (opening <= now) now else maxOf(opening, jobs.minOfOrNull { it.start } ?: opening)
+    return jobs.filter { it.start <= until }
+}
 
 data class Job(
     val slot: Slot, val lane: Int, val id: Int, val level: Int, val start: Long, val end: Long,
@@ -199,6 +235,12 @@ fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zo
         val (slot, number, at) = lane
         val open = chains.filter { it.slot == slot && it.step != null }
         if (open.isEmpty()) continue
+        // Si rimanda la corsia, non il lavoro: la scelta va fatta con sconto, lega ed eroi liberi dell'ora di partenza vera.
+        val opening = settings.opening(at, zone)
+        if (opening > at) {
+            lanes += Triple(slot, number, opening)
+            continue
+        }
         val discount = settings.discountAt(at, now, zone)
         // A ogni ciclo l'aiutante aggiunge tante ore quanto è il suo livello.
         val help = when {

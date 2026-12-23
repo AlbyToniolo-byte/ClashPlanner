@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.time.LocalTime
+import java.time.OffsetDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 
@@ -150,5 +152,73 @@ class PlannerTest {
         assertEquals(mapOf("Gold" to 15L, "Dark Elixir" to 7L), needed(jobs, now, 7))
         assertEquals(115L, needed(jobs, now, 30)["Gold"])
         assertEquals(setOf("Gold", "Elixir", "Dark Elixir"), needed(plan(), now, 30).keys)
+    }
+
+    private fun hours(from: String, to: String) = PlanSettings(onlyActive = true, activeFrom = LocalTime.parse(from), activeTo = LocalTime.parse(to))
+    private fun time(local: String, offset: String) = OffsetDateTime.parse("$local:00$offset").toEpochSecond()
+    private fun levels(l: List<Job>) = l.map { it.id to it.level }.sortedWith(compareBy({ it.first }, { it.second }))
+
+    @Test fun `nessun lavoro parte fuori dalle ore attive e nessun livello si perde`() {
+        assertTrue(plan().any { java.time.Instant.ofEpochSecond(it.start).atZone(zone).hour < 8 }) // senza la regola succede
+        for ((from, to) in listOf("08:00" to "23:00", "10:00" to "01:00", "02:30" to "02:45", "23:30" to "00:10")) {
+            val s = hours(from, to).copy(freeInLeague = true, passMonths = setOf(YearMonth.of(2027, 1), YearMonth.of(2027, 3)))
+            val jobs = plan(s)
+            for (j in jobs) {
+                val t = java.time.Instant.ofEpochSecond(j.start).atZone(zone).toLocalTime()
+                assertTrue("$from–$to: $t", if (s.activeFrom < s.activeTo) t >= s.activeFrom && t < s.activeTo else t >= s.activeFrom || t < s.activeTo)
+                // Sconto e lega valgono all'ora di partenza vera, non a quella in cui la corsia si è liberata.
+                assertEquals(s.discountAt(j.start, now, zone), j.discount)
+                if (data[j.id]!!.kind == "heroes") assertEquals(null, leagueEnd(j.start, j.end, zone))
+            }
+            assertEquals(levels(plan()), levels(jobs))
+            for (lane in jobs.groupBy { it.slot to it.lane }.values) lane.zipWithNext { a, b -> assertTrue(b.start >= a.end) }
+            for (h in jobs.filter { data[it.id]!!.kind == "heroes" }) assertTrue(jobs.count { data[it.id]!!.kind == "heroes" && it.start <= h.start && it.end > h.start } <= 2)
+        }
+    }
+
+    @Test fun `con la regola spenta o la fascia vuota il piano non cambia`() {
+        assertEquals(plan(), plan(hours("10:00", "11:00").copy(onlyActive = false)))
+        assertEquals(plan(), plan(hours("08:00", "08:00")))
+    }
+
+    @Test fun `la fascia include l'inizio, esclude la fine e puo passare la mezzanotte`() {
+        val day = hours("08:00", "23:00")
+        val open = time("2027-01-10T08:00", "+01:00")
+        assertEquals(open, day.opening(open - 1, zone))
+        assertEquals(open, day.opening(open, zone))
+        val close = time("2027-01-10T23:00", "+01:00")
+        assertEquals(close - 1, day.opening(close - 1, zone))
+        assertEquals(time("2027-01-11T08:00", "+01:00"), day.opening(close, zone))
+        val night = hours("10:00", "01:00")
+        assertEquals(time("2027-01-11T00:59", "+01:00"), night.opening(time("2027-01-11T00:59", "+01:00"), zone))
+        assertEquals(time("2027-01-11T10:00", "+01:00"), night.opening(time("2027-01-11T01:00", "+01:00"), zone))
+    }
+
+    @Test fun `le ore attive seguono l'orologio anche quando cambia l'ora`() {
+        val day = hours("08:00", "23:00")
+        assertEquals(time("2027-03-28T08:00", "+02:00"), day.opening(time("2027-03-27T23:30", "+01:00"), zone))
+        assertEquals(time("2027-10-31T08:00", "+01:00"), day.opening(time("2027-10-30T23:30", "+02:00"), zone))
+        // Il 28 marzo le 2:30 non esistono: si apre alle 3:00, oppure il giorno dopo se la fascia è tutta nell'ora saltata.
+        val eve = time("2027-03-28T01:00", "+01:00")
+        assertEquals(time("2027-03-28T03:00", "+02:00"), hours("02:30", "05:00").opening(eve, zone))
+        assertEquals(time("2027-03-29T02:15", "+02:00"), hours("02:15", "02:45").opening(eve, zone))
+        // Il 31 ottobre le 2:30 capitano due volte.
+        assertEquals(time("2027-10-31T02:30", "+01:00"), hours("02:30", "02:45").opening(time("2027-10-31T02:50", "+02:00"), zone))
+        assertEquals(time("2027-10-31T02:00", "+01:00"), hours("01:00", "02:30").opening(time("2027-10-31T02:45", "+02:00"), zone))
+    }
+
+    @Test fun `fuori orario si vede comunque la prossima mossa`() {
+        val s = hours("08:00", "23:00")
+        val night = time("2027-01-10T23:30", "+01:00")
+        val open = s.opening(night, zone)
+        val jobs = plan(village, data, s, night, zone)
+        assertTrue(jobs.none { it.start <= night })
+        val moves = nextMoves(jobs, night, open)
+        assertTrue(moves.isNotEmpty() && moves.all { it.start == open })
+        assertEquals(moves, nextMoves(jobs, open, open))
+        // Se alla riapertura sono ancora tutti occupati, si mostra il primo che parte.
+        val later = jobs.filter { it.start > open }
+        assertEquals(later.minOf { it.start }, nextMoves(later, night, open).single().start)
+        assertTrue(nextMoves(emptyList(), night, open).isEmpty())
     }
 }

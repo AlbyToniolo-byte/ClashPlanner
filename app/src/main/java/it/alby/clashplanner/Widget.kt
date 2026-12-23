@@ -45,12 +45,14 @@ class Widget : AppWidgetProvider() {
             val active = village.timers.filter { it.endsAt > now }
             val builders = active.filter { it.slot == Slot.BUILDER }
             val free = (village.builders() - builders.count { !it.extra }).coerceAtLeast(0)
-            val then = plan(village, GameData.load(context), PlanStore(context).load(), now).firstOrNull { it.slot == Slot.BUILDER }
+            val settings = PlanStore(context).load()
+            val then = plan(village, GameData.load(context), settings, now).firstOrNull { it.slot == Slot.BUILDER }
             return listOf(
                 Line("Costruttori liberi: $free su ${village.builders()}"),
                 builders.firstOrNull()?.let { Line("Prossimo: ${names[it.id]}, ${clock(it.endsAt)}", it.id, it.level) } ?: Line("Nessun costruttore al lavoro"),
                 active.firstOrNull { it.slot == Slot.LAB && !it.extra }?.let { Line("Laboratorio: ${names[it.id]}, ${clock(it.endsAt)}", it.id, it.level) } ?: Line("Laboratorio libero"),
-                then?.let { Line("Poi: ${names[it.id]} → ${it.level}", it.id, it.level - 1) } ?: Line(""),
+                // Con le ore attive il costruttore libero può dover aspettare: l'orario dice quando.
+                then?.let { Line("Poi: ${names[it.id]} → ${it.level}" + if (settings.onlyActive && it.start > now) ", ${clock(it.start)}" else "", it.id, it.level - 1) } ?: Line(""),
             )
         }
     }

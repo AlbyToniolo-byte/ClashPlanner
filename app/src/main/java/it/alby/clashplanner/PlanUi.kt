@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -31,6 +32,9 @@ class PlanStore(context: Context) {
         maxHeroes = prefs.getInt("heroes", 2),
         favourites = prefs.getStringSet("favourites", emptySet())!!.map { it.toInt() }.toSet(),
         freeInLeague = prefs.getBoolean("freeInLeague", true),
+        onlyActive = prefs.getBoolean("onlyActive", false),
+        activeFrom = LocalTime.ofSecondOfDay(prefs.getInt("activeFrom", 8 * 3600).toLong()),
+        activeTo = LocalTime.ofSecondOfDay(prefs.getInt("activeTo", 23 * 3600).toLong()),
     )
 
     fun save(s: PlanSettings) = prefs.edit()
@@ -39,6 +43,7 @@ class PlanStore(context: Context) {
         .putInt("heroes", s.maxHeroes)
         .putStringSet("favourites", s.favourites.map { it.toString() }.toSet())
         .putBoolean("freeInLeague", s.freeInLeague)
+        .putBoolean("onlyActive", s.onlyActive).putInt("activeFrom", s.activeFrom.toSecondOfDay()).putInt("activeTo", s.activeTo.toSecondOfDay())
         .apply()
 }
 
@@ -69,7 +74,11 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
                     Text(date(jobs.filter { it.slot == s }.maxOf { it.end }), style = MaterialTheme.typography.labelLarge)
                 }
                 Text(
-                    if (slots.isEmpty()) "Non resta nulla da migliorare a questo municipio." else "Date teoriche: risorse sempre sufficienti e nessuna pausa.",
+                    when {
+                        slots.isEmpty() -> "Non resta nulla da migliorare a questo municipio."
+                        settings.onlyActive -> "Date teoriche: risorse sempre sufficienti e lavori avviati solo nelle ore attive."
+                        else -> "Date teoriche: risorse sempre sufficienti e nessuna pausa."
+                    },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -159,7 +168,7 @@ private fun Options(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text("Regole del piano", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Eroi insieme: ${settings.maxHeroes} · Liberi in lega: ${if (settings.freeInLeague) "sì" else "no"} · Pass Oro: ${if (pass) "−$discount%" else "no"}",
+                    "Eroi insieme: ${settings.maxHeroes} · Liberi in lega: ${if (settings.freeInLeague) "sì" else "no"} · Ore attive: ${if (settings.onlyActive) settings.hours() else "sempre"} · Pass Oro: ${if (pass) "−$discount%" else "no"}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -168,15 +177,18 @@ private fun Options(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
         if (!open) return@Panel
         Label("Eroi in miglioramento insieme, al massimo")
         Choice((0..6).toList(), settings.maxHeroes, { "$it" }) { onChange(settings.copy(maxHeroes = it)) }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("Eroi liberi per la lega tra clan", style = MaterialTheme.typography.labelLarge)
-                Text(
-                    "Non avvia eroi che sarebbero in miglioramento dal ${LEAGUE_DAYS.first} all'${LEAGUE_DAYS.last} del mese.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        Rule(
+            "Eroi liberi per la lega tra clan", "Non avvia eroi che sarebbero in miglioramento dal ${LEAGUE_DAYS.first} all'${LEAGUE_DAYS.last} del mese.",
+            settings.freeInLeague,
+        ) { onChange(settings.copy(freeInLeague = it)) }
+        Rule("Solo nelle ore attive", "Avvia i lavori solo quando giochi. Possono finire a qualsiasi ora.", settings.onlyActive) { onChange(settings.copy(onlyActive = it)) }
+        if (settings.onlyActive) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Hour("Inizio", settings.activeFrom) { onChange(settings.copy(activeFrom = it)) }
+                Hour("Fine", settings.activeTo) { onChange(settings.copy(activeTo = it)) }
             }
-            Switch(settings.freeInLeague, { onChange(settings.copy(freeInLeague = it)) })
+            if (settings.activeFrom == settings.activeTo) Label("Inizio e fine uguali: sempre attivo.")
+            if (settings.activeFrom > settings.activeTo) Label("La fascia finisce il giorno dopo.")
         }
         Label("Mesi in cui hai il Pass Oro o pensi di prenderlo")
         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
@@ -191,6 +203,34 @@ private fun Options(settings: PlanSettings, onChange: (PlanSettings) -> Unit) {
         }
         if (settings.passMonths.any { it >= month }) Label("Stima per i giorni futuri: " + DISCOUNTS.joinToString { (day, percent) -> "$percent% dal $day" })
     }
+}
+
+private fun PlanSettings.hours() = if (activeFrom == activeTo) "sempre" else "$activeFrom–$activeTo"
+
+@Composable
+private fun Rule(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) =
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(on, onChange)
+    }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Hour(label: String, time: LocalTime, onChange: (LocalTime) -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    FilledTonalButton({ asking = true }) { Text("$label $time") }
+    if (!asking) return
+    val picker = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = { asking = false },
+        confirmButton = { TextButton({ onChange(LocalTime.of(picker.hour, picker.minute)); asking = false }) { Text("Salva") } },
+        dismissButton = { TextButton({ asking = false }) { Text("Annulla") } },
+        title = { Text("$label delle ore attive") },
+        text = { TimeInput(picker) }, // le cifre entrano anche in orizzontale e con caratteri grandi, il quadrante no
+    )
 }
 
 @Composable

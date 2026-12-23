@@ -91,7 +91,9 @@ internal fun App(village: Village?, names: Names, data: GameData, plans: PlanSto
         val finished = village?.timers?.count { it.endsAt <= now }
         // Gli eserciti si salvano in un'altra pagina: basta rileggerli quando si cambia pagina.
         val uses = remember(page) { armyUses(Store(context).armies, data.bases) }
-        val jobs = remember(village, settings, finished, uses) { village?.let { plan(it, data, settings, now, uses = uses) }.orEmpty() }
+        // Anche quando le ore attive finiscono o ricominciano: un lavoro non avviato in tempo va rimandato.
+        val opening = settings.opening(now, ZoneId.systemDefault())
+        val jobs = remember(village, settings, finished, uses, opening.takeIf { it > now }) { village?.let { plan(it, data, settings, now, uses = uses) }.orEmpty() }
         BoxWithConstraints {
             // Sul pieghevole aperto la navigazione passa di lato, dove arrivano i pollici.
             val side = maxWidth >= 600.dp && village != null
@@ -124,7 +126,7 @@ internal fun App(village: Village?, names: Names, data: GameData, plans: PlanSto
                     }
                     if (village == null) Welcome(onImport)
                     else when (page) {
-                        Page.HOME -> Running(village, jobs, names, now, resumes)
+                        Page.HOME -> Running(village, jobs, names, now, opening, resumes)
                         Page.PLAN -> PlanTab(village, jobs, names, data, settings, now, uses) { settings = it; plans.save(it); Widget.update(context) }
                         Page.WAR -> OnlineTab(now, onLevels)
                         Page.VILLAGE -> Levels(village, names, data)

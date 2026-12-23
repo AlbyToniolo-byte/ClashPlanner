@@ -20,15 +20,16 @@ import androidx.compose.ui.unit.dp
 
 /** Risponde alle due domande per cui si apre l'app: cosa avvio adesso e cosa finisce dopo. */
 @Composable
-fun Running(village: Village, jobs: List<Job>, names: Names, now: Long, resumes: Int) {
-    val ready = jobs.filter { it.start <= now }
+fun Running(village: Village, jobs: List<Job>, names: Names, now: Long, opening: Long, resumes: Int) {
+    val ready = nextMoves(jobs, now, opening)
     Columns {
         wide { Hero(village, names, now) }
         if (village.timers.any { it.endsAt in (village.exportedAt + 1)..now && it.slot != Slot.HELPER }) wide {
             Panel { Text("Qualcosa è finito: avvia i nuovi lavori nel gioco ed esporta di nuovo.", style = MaterialTheme.typography.bodyMedium) }
         }
         if (ready.isNotEmpty()) {
-            wide { Header("Da avviare adesso") }
+            // Fuori dalle ore attive si vede comunque cosa fare alla riapertura.
+            wide { if (opening <= now) Header("Da avviare adesso") else Header("Prossima mossa", "da ${clock(ready.maxOf { it.start })}") }
             items(ready) {
                 Entry(it.slot.icon, it.slot.tint(), target(names[it.id], it.level), price(it), remaining(it.end - it.start), if (it.helped && it.slot == Slot.BUILDER) "Con apprendista" else "", it.id, it.level - 1)
             }

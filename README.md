@@ -32,7 +32,7 @@ Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa q
 | **In corso** | Il prossimo miglioramento a finire, i costruttori liberi, i lavori da avviare adesso e i timer di costruttori, laboratorio, casa degli animali, base del costruttore e aiutanti. |
 | **Piano** | La coda dei prossimi lavori di costruttori, laboratorio e animali, con costo, durata e data in cui tutto sarà al massimo per il municipio attuale. Riassume le risorse necessarie per i lavori dei prossimi 7 e 30 giorni. La linea del tempo mostra chi lavora a cosa e quando. Mostra anche gli equipaggiamenti e sconsiglia la guerra se un eroe è in miglioramento. |
 | **Battaglie** | Facoltativa, richiede una chiave API. Guerra e lega tra clan con stelle, distruzione, attacchi rimasti e basi da attaccare. Classificata con zona di promozione o retrocessione, statistiche e settimane precedenti. Con la chiave si aggiornano anche i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti. |
-| **Villaggio** | Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. ZapQuake: quanti fulmini e terremoti servono per distruggere una difesa, con i livelli dei tuoi incantesimi. |
+| **Villaggio** | Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. ZapQuake: quanti fulmini e terremoti servono per finire una difesa dopo Freccia gigante, Zaino a razzo o Sfera infuocata, con i tuoi livelli. |
 
 <div align="center">
 
@@ -71,8 +71,9 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 ### Come conta ZapQuake
 
 - L'API non pubblica i livelli delle difese avversarie: l'app propone il massimo del municipio scelto e lo correggi guardando la base.
+- Scegli gli equipaggiamenti da usare insieme, per esempio Freccia gigante e Zaino a razzo oppure la Sfera infuocata: il loro danno si toglie dai punti vita e gli incantesimi coprono il resto. Sulla Difesa aerea la Freccia vale doppio.
 - Le combinazioni sono in ordine di spazio occupato. Ognuna dice quanto danno avanza e quanti punti vita resterebbero con un fulmine in meno.
-- Il conto vale per una sola difesa. Non considera raggio, riparazioni dei costruttori ed equipaggiamenti degli eroi. Mancano le difese artigianali, i cui punti vita dipendono dai moduli.
+- Il conto vale per una sola difesa. Ogni equipaggiamento deve colpirla una volta. Non considera raggio e riparazioni dei costruttori. Mancano le difese artigianali, i cui punti vita dipendono dai moduli.
 
 > [!IMPORTANT]
 > Le date sono teoriche, perché il piano suppone risorse sempre sufficienti e nessuna pausa, salvo le ore attive. Sono esclusi municipio, mura, edifici non ancora costruiti e Base del costruttore. I giorni in cui lo sconto del Pass Oro sale sono stimati.
@@ -127,7 +128,7 @@ Nella scheda **Battaglie** serve una chiave API personale:
 | Comando | Cosa fa |
 |---|---|
 | `bash build.sh` | Esegue test, lint e APK. Senza la chiave di firma l'APK resta non firmato in `app/build/outputs/apk/release/`. |
-| `node tools/gamedata.mjs` | Rigenera nomi, costi, durate, punti vita delle difese e danno degli incantesimi. |
+| `node tools/gamedata.mjs` | Rigenera nomi, costi, durate, punti vita delle difese e danno di incantesimi ed equipaggiamenti. |
 | `node tools/icons.mjs` | Riscarica le icone di gioco. Va eseguito dopo `gamedata.mjs`. |
 
 Gli script Node richiedono `gh` (GitHub CLI) autenticato.
@@ -136,6 +137,7 @@ Gli script Node richiedono `gh` (GitHub CLI) autenticato.
 
 - Nomi, costi, durate e punti vita da [clashy.py](https://github.com/ClashKingInc/clashy.py) di ClashKing, licenza MIT.
 - Danno del Terremoto dalla [Clash of Clans Wiki](https://clashofclans.fandom.com/wiki/Earthquake_Spell), verificato con esempi pubblicati.
+- Danno degli equipaggiamenti da [ClashCalc](https://github.com/abhis-s/oreCalc), licenza MIT.
 - Immagini di gioco di Supercell, copiate senza modifiche da [ClashKingAssets](https://github.com/ClashKingInc/ClashKingAssets).
 - Dettagli e altre fonti in [THIRD_PARTY.md](THIRD_PARTY.md).
 

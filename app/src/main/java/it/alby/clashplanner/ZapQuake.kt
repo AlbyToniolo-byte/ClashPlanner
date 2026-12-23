@@ -12,12 +12,21 @@ class Defense(val levels: List<Pair<Int, Int>>, private val until: Int, private 
     fun hitpoints(level: Int, charge: Int = 0) = levels[level - 1].first + if (charge > 0) charges[charge - 1] else 0
 }
 
+/** Danno dell'abilità a ogni livello e moltiplicatore sulla Difesa aerea. */
+class Ability(val damage: List<Int>, private val airDefense: Int) {
+    /** Livello 0 significa non usato. */
+    fun on(defense: Int, level: Int) = damage.getOrElse(level - 1) { 0 } * if (defense == AIR_DEFENSE) airDefense else 1
+}
+
+const val AIR_DEFENSE = 1000012
+
 class ZapData(json: String) {
     /** Danno di ogni livello del Fulmine e, in millesimi dei punti vita massimi, del Terremoto. */
     val lightning: List<Int>
     val earthquake: List<Int>
     val lightningSpace: Int
     val earthquakeSpace: Int
+    val gear: Map<Int, Ability>
     val defenses: Map<Int, Defense>
     val townHalls: IntRange
 
@@ -30,6 +39,10 @@ class ZapData(json: String) {
         lightningSpace = zap.getInt("space")
         earthquake = quake.getJSONArray("permille").ints()
         earthquakeSpace = quake.getInt("space")
+        val equipment = root.getJSONObject("equipment")
+        gear = equipment.keys().asSequence().associate { id ->
+            equipment.getJSONObject(id).run { id.toInt() to Ability(getJSONArray("damage").ints(), optInt("airDefense", 1)) }
+        }
         val all = root.getJSONObject("defenses")
         defenses = all.keys().asSequence().associate { id ->
             val o = all.getJSONObject(id)
@@ -58,22 +71,28 @@ data class Combo(val lightnings: Int, val earthquakes: Int, val space: Int, val 
  */
 fun quakeDamage(hitpoints: Int, permille: Int, count: Int) = (1..count).sumOf { hitpoints.toLong() * permille / (1000L * (2 * it - 1)) }.toInt()
 
+/** Spazio per incantesimi al massimo: 11 dell'esercito e 4 del castello. Oltre, una combinazione non si può schierare. */
+private const val MAX_SPACE = 15
+
 /**
- * Combinazioni che distruggono la difesa, dalla meno ingombrante. Altri terremoti entrano solo se fanno risparmiare fulmini
- * senza occupare più spazio della combinazione precedente.
+ * Combinazioni di incantesimi che finiscono la difesa dopo i danni [gear] degli equipaggiamenti, dalla meno ingombrante.
+ * L'ordine dei colpi non conta, perché il Terremoto si calcola sui punti vita massimi. Altri terremoti entrano solo se fanno
+ * risparmiare fulmini senza occupare più spazio della combinazione precedente.
  */
-fun combos(hitpoints: Int, lightning: Int, permille: Int, lightningSpace: Int = 1, earthquakeSpace: Int = 1): List<Combo> {
-    if (lightning <= 0) return emptyList() // i soli terremoti non finiscono mai una difesa
+fun combos(hitpoints: Int, lightning: Int, permille: Int, gear: Int = 0, lightningSpace: Int = 1, earthquakeSpace: Int = 1): List<Combo> {
     val found = mutableListOf<Combo>()
     var quakes = 0
     while (true) {
-        val left = (hitpoints - quakeDamage(hitpoints, permille, quakes)).coerceAtLeast(0)
-        val zaps = (left + lightning - 1) / lightning
-        val space = zaps * lightningSpace + quakes * earthquakeSpace
-        if (found.isEmpty() || zaps < found.last().lightnings && space <= found.last().space)
-            found += Combo(zaps, quakes, space, zaps * lightning - left, if (zaps > 0) left - (zaps - 1) * lightning else 0)
+        val left = hitpoints - gear - quakeDamage(hitpoints, permille, quakes)
+        // Senza Fulmine valgono solo le combinazioni in cui non resta nulla.
+        if (left <= 0 || lightning > 0) {
+            val zaps = if (left <= 0) 0 else (left + lightning - 1) / lightning
+            val space = zaps * lightningSpace + quakes * earthquakeSpace
+            if (found.isEmpty() || zaps < found.last().lightnings && space <= found.last().space)
+                found += Combo(zaps, quakes, space, zaps * lightning - left, if (zaps > 0) left - (zaps - 1) * lightning else 0)
+        }
         quakes++
-        if (zaps == 0 || permille <= 0 || quakes * earthquakeSpace >= found.first().space) break
+        if (left <= 0 || permille <= 0 || quakes * earthquakeSpace >= (found.firstOrNull()?.space ?: (MAX_SPACE + 1))) break
     }
     return found.sortedWith(compareBy({ it.space }, { it.earthquakes }))
 }

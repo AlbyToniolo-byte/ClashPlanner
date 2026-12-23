@@ -19,7 +19,10 @@ import androidx.compose.ui.unit.dp
 
 private const val LIGHTNING = 26000000
 private const val EARTHQUAKE = 26000010
-private const val AIR_DEFENSE = 1000012
+private const val FIREBALL = 90000022
+
+/** Freccia gigante e Zaino a razzo vicini, perché di solito si usano insieme. */
+private val GEAR = listOf(90000017, 90000053, FIREBALL)
 
 @Composable
 fun ZapQuake(village: Village, names: Names) {
@@ -40,6 +43,14 @@ fun ZapQuake(village: Village, names: Names) {
     var zap by rememberSaveable(mine(LIGHTNING)) { mutableIntStateOf(mine(LIGHTNING).coerceAtMost(data.lightning.size)) }
     var quake by rememberSaveable(mine(EARTHQUAKE)) { mutableIntStateOf(mine(EARTHQUAKE).coerceAtMost(data.earthquake.size)) }
     val hitpoints = defense.hitpoints(level, charge)
+    fun owned(id: Int) = village.sections["equipment"]?.firstOrNull { it.id == id }?.level ?: 0
+    // 0 = non usato. Freccia e zaino partono insieme, se ci sono; la Sfera infuocata è di solito un attacco a parte.
+    val gear = GEAR.map { item ->
+        val g = data.gear.getValue(item)
+        val own = owned(item).coerceAtMost(g.damage.size)
+        key(item) { Triple(item, g, rememberSaveable(own) { mutableIntStateOf(if (item == FIREBALL) 0 else own) }) }
+    }
+    val gearDamage = gear.sumOf { (_, g, used) -> g.on(id, used.intValue) }
 
     @Composable
     fun choices(modifier: Modifier) = Column(modifier, Arrangement.spacedBy(8.dp)) {
@@ -54,6 +65,24 @@ fun ZapQuake(village: Village, names: Names) {
             Soft("I livelli delle difese avversarie non sono pubblici: si parte dal massimo, correggi guardando la base nel gioco.")
         }
         Panel {
+            Text("I tuoi equipaggiamenti", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((item, g, used) in gear) FilterChip(
+                    used.intValue > 0,
+                    { used.intValue = if (used.intValue > 0) 0 else owned(item).coerceAtMost(g.damage.size).takeIf { it > 0 } ?: g.damage.size },
+                    { Text(names[item]) },
+                )
+            }
+            for ((item, g, used) in gear) if (used.intValue > 0) {
+                val own = owned(item)
+                Stepper(
+                    names[item], used.intValue, 1..g.damage.size,
+                    "${NUMBER.format(g.on(id, used.intValue))} danni\n" + if (own == 0) "Non risulta nel villaggio" else "Tuo livello: $own", item,
+                ) { used.intValue = it }
+            }
+            if (gearDamage > 0) Line("Punti vita da finire con gli incantesimi", NUMBER.format((hitpoints - gearDamage).coerceAtLeast(0)))
+        }
+        Panel {
             Text("I tuoi incantesimi", style = MaterialTheme.typography.titleMedium)
             for ((spell, value, set) in listOf(Triple(LIGHTNING, zap) { v: Int -> zap = v }, Triple(EARTHQUAKE, quake) { v: Int -> quake = v })) {
                 val own = mine(spell)
@@ -65,13 +94,13 @@ fun ZapQuake(village: Village, names: Names) {
 
     @Composable
     fun results(modifier: Modifier) = Column(modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp)) {
-        val found = combos(hitpoints, data.lightning.getOrElse(zap - 1) { 0 }, data.earthquake.getOrElse(quake - 1) { 0 }, data.lightningSpace, data.earthquakeSpace)
-        if (found.isEmpty()) Panel { Text("Serve almeno il Fulmine: i terremoti da soli non finiscono mai una difesa.", style = MaterialTheme.typography.bodyMedium) }
-        for (c in found) Result(c)
+        val found = combos(hitpoints, data.lightning.getOrElse(zap - 1) { 0 }, data.earthquake.getOrElse(quake - 1) { 0 }, gearDamage, data.lightningSpace, data.earthquakeSpace)
+        if (found.isEmpty()) Panel { Text("Così la difesa resta in piedi. Aggiungi il Fulmine o un equipaggiamento.", style = MaterialTheme.typography.bodyMedium) }
+        for (c in found) Result(c, gear.filter { it.third.intValue > 0 }.map { names[it.first] })
         Panel {
             Soft(
-                "Tutti gli incantesimi sulla stessa difesa, uno dopo l'altro: i costruttori possono ripararla. " +
-                    "Terremoti ripetuti valgono un terzo, un quinto, un settimo del primo. Esclusi gli equipaggiamenti degli eroi.",
+                "Ogni equipaggiamento deve colpire la difesa una volta, gli incantesimi vanno tutti lì: i costruttori possono ripararla. " +
+                    "Terremoti ripetuti valgono un terzo, un quinto, un settimo del primo.",
             )
         }
     }
@@ -84,8 +113,8 @@ fun ZapQuake(village: Village, names: Names) {
 private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
 @Composable
-private fun Result(c: Combo) = Panel {
-    val parts = listOfNotNull(
+private fun Result(c: Combo, gear: List<String>) = Panel {
+    val parts = gear + listOfNotNull(
         if (c.lightnings > 0) count(c.lightnings, "fulmine", "fulmini") else null,
         if (c.earthquakes > 0) count(c.earthquakes, "terremoto", "terremoti") else null,
     )

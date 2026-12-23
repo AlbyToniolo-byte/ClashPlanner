@@ -76,6 +76,30 @@ class ZapQuakeTest {
         assertEquals(listOf(Combo(3, 0, 3, 200, 200)), combos(1000, 400, 0))
     }
 
+    private fun gear(id: Int, on: Int, level: Int) = data.gear.getValue(id).on(on, level)
+
+    /** Livelli dopo il bilanciamento di Supercell del 26/5/2026: Freccia 9, 12, 15 e 18, Zaino 21 e 27. */
+    @Test fun `il danno degli equipaggiamenti segue il bilanciamento ufficiale`() {
+        assertEquals(listOf(1100, 1200, 1350, 1500), listOf(9, 12, 15, 18).map { gear(90000017, 1000067, it) })
+        assertEquals(listOf(1875, 2150), listOf(21, 27).map { gear(90000053, 1000067, it) })
+        assertEquals(listOf(18, 27, 27), listOf(90000017, 90000053, 90000022).map { data.gear.getValue(it).damage.size })
+        assertEquals(listOf(0, 3000), listOf(0, 18).map { gear(90000017, AIR_DEFENSE, it) })
+        for (g in data.gear.values) assertEquals(g.damage.sorted(), g.damage)
+    }
+
+    @Test fun `gli equipaggiamenti tolgono punti vita prima degli incantesimi`() {
+        // Scagliapietre 7, 5800 PV. Freccia 18 e Zaino 27 tolgono 3650: ne restano 2150, 468 dopo un terremoto calcolato sui 5800.
+        val pair = gear(90000017, 1000067, 18) + gear(90000053, 1000067, 27)
+        assertEquals(listOf(Combo(1, 1, 2, 252, 468), Combo(0, 2, 2, 92, 0), Combo(3, 0, 3, 10, 710)), combos(5800, 720, 290, pair))
+        // Sfera infuocata 27: restano 1700 PV, un terremoto ne toglie 1682 e il secondo basta da solo.
+        assertEquals(listOf(Combo(1, 1, 2, 702, 18), Combo(0, 2, 2, 542, 0), Combo(3, 0, 3, 460, 260)), combos(5800, 720, 290, 4100))
+        // Anche senza Fulmine, purché non resti nulla.
+        assertEquals(listOf(Combo(0, 2, 2, 542, 0)), combos(5800, 0, 290, 4100))
+        assertEquals(emptyList<Combo>(), combos(5800, 0, 290, 1000))
+        // La Difesa aerea 17 cade con la sola freccia, che lì vale doppio.
+        assertEquals(listOf(Combo(0, 0, 0, 850, 0)), combos(2150, 720, 290, gear(90000017, AIR_DEFENSE, 18)))
+    }
+
     /** Municipio, castello e depositi resistono ai fulmini, ma nessuna difesa è immune: basta che non siano nell'elenco. */
     @Test fun `gli edifici immuni non sono tra le difese`() {
         assertTrue(listOf(TOWN_HALL, 1000014, 1000003, 1000005, 1000024).none { it in data.defenses })

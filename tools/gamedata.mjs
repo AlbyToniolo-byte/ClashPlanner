@@ -76,7 +76,7 @@ if (check?.cost !== 26000000 || check.seconds !== 1166400) console.warn('ATTENZI
 const axe = Object.values(upgrades[90000063].steps).reduce((t, { cost }) => [t[0] + cost.shiny_ore, t[1] + cost.glowy_ore, t[2] + cost.starry_ore], [0, 0, 0]);
 if (axe.join() !== '79760,5100,705') console.warn('ATTENZIONE: totale dell\'Ascia delle tormente diverso da quello ufficiale', axe);
 
-// ZapQuake: punti vita delle difese e danno di Fulmine e Terremoto. Le Officine artigianali restano fuori: i loro punti vita dipendono dai moduli.
+// ZapQuake: punti vita delle difese e danno di Fulmine, Terremoto ed equipaggiamenti. Le Officine artigianali restano fuori: i loro punti vita dipendono dai moduli.
 // La capanna del costruttore non è classificata come difesa, ma dal livello 2 spara.
 const HUT = 1000015, CRAFTED = 1000097;
 // La Torre pirotecnica arriva con il municipio 19 (wiki), che la fonte non indica.
@@ -100,7 +100,16 @@ const lightning = spell(26000000), quake = spell(26000010);
 // La fonte riporta danno 0 per il Terremoto: millesimi dei punti vita massimi dalla wiki, vedi THIRD_PARTY.md.
 const QUAKE = [145, 170, 210, 250, 290, 290, 290, 290];
 if (quake.levels.some((l) => l.damage) || quake.levels.length !== QUAKE.length) console.warn('ATTENZIONE: i dati del Terremoto sono cambiati nella fonte, ricontrollare QUAKE');
-const zapquake = { lightning: { space: lightning.housing_space, damage: lightning.levels.map((l) => l.damage) }, earthquake: { space: quake.housing_space, permille: QUAKE }, defenses };
+// La fonte non riporta il danno delle abilità: valori da ClashCalc (MIT), vedi THIRD_PARTY.md. La Freccia gigante vale doppio sulla Difesa aerea.
+const every3 = (first, ...rest) => [first, first, ...rest.flatMap((d) => [d, d, d])];
+const GEAR = {
+  90000017: { damage: [...every3(750, 850, 1000, 1100, 1200, 1350), 1500], airDefense: 2 },
+  90000053: { damage: [...every3(575, 750, 950, 1125, 1325, 1500, 1700, 1875, 2050), 2150] },
+  90000022: { damage: [1500, 1500, 1700, 1700, 1800, 1950, 1950, 2050, 2200, 2200, 2350, 2650, 2650, 2750, 3100, 3100, 3250, 3400, 3400, 3500, 3650, 3650, 3750, 3900, 3900, 3950, 4100] },
+};
+for (const [id, { damage }] of Object.entries(GEAR))
+  if (data.equipment.find((e) => e._id === +id)?.levels.length !== damage.length) console.warn(`ATTENZIONE: livelli di ${names[id]} cambiati nella fonte, ricontrollare GEAR`);
+const zapquake = { lightning: { space: lightning.housing_space, damage: lightning.levels.map((l) => l.damage) }, earthquake: { space: quake.housing_space, permille: QUAKE }, equipment: GEAR, defenses };
 
 mkdirSync('app/src/main/assets', { recursive: true });
 writeFileSync('app/src/main/assets/names.json', JSON.stringify(names, null, 1) + '\n');

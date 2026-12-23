@@ -178,6 +178,15 @@ fun Village.builders(): Int {
     return buildings.filter { it.id == 1000015 }.sumOf { it.count } + if (buildings.any { it.id == 1000064 }) 1 else 0
 }
 
+/** Chi lavora, con il lavoro in corso se c'è. */
+data class Lane(val slot: Slot, val number: Int, val timer: Timer?)
+
+/** Il costruttore goblin è temporaneo, quindi non conta tra quelli disponibili. */
+fun Village.lanes(now: Long): List<Lane> = listOf(Slot.BUILDER to builders(), Slot.LAB to 1, Slot.PET to 1).flatMap { (slot, size) ->
+    val busy = timers.filter { it.slot == slot && !it.extra && it.endsAt > now }
+    List(maxOf(size, busy.size)) { Lane(slot, it, busy.getOrNull(it)) }
+}
+
 /**
  * Simula costruttori, laboratorio e casa degli animali finché il villaggio non è al massimo per il municipio attuale.
  * [uses] dice in quanti eserciti salvati compare ogni truppa: laboratorio e animali partono da quelle più usate.
@@ -221,12 +230,7 @@ fun plan(village: Village, data: GameData, settings: PlanSettings, now: Long, zo
     // L'apprendista segue un lavoro fino in fondo, poi passa al primo che parte.
     var apprenticeFree = running.firstOrNull { it.slot == Slot.BUILDER && it.helped }?.endsAt ?: now
 
-    // Corsia = chi lavora. Il costruttore goblin è temporaneo, quindi non conta tra quelli disponibili.
-    val lanes = mutableListOf<Triple<Slot, Int, Long>>()
-    for ((slot, size) in listOf(Slot.BUILDER to village.builders(), Slot.LAB to 1, Slot.PET to 1)) {
-        val busy = running.filter { it.slot == slot && !it.extra }.map { it.endsAt }
-        repeat(maxOf(size, busy.size)) { lanes += Triple(slot, it, busy.getOrElse(it) { now }) }
-    }
+    val lanes = village.lanes(now).mapTo(mutableListOf()) { Triple(it.slot, it.number, it.timer?.endsAt ?: now) }
 
     val jobs = mutableListOf<Job>()
     while (lanes.isNotEmpty()) {

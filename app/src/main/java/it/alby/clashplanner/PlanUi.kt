@@ -65,6 +65,8 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
     var chosen by rememberSaveable { mutableStateOf(Slot.BUILDER.label) }
     val choice = if (chosen in choices) chosen else choices.firstOrNull()
     var all by rememberSaveable(choice) { mutableStateOf(false) }
+    var timeline by rememberSaveable { mutableStateOf(false) }
+    val tracks = remember(village, jobs) { tracks(village, jobs, now) }
     Columns {
         item {
             Panel {
@@ -92,6 +94,12 @@ fun PlanTab(village: Village, jobs: List<Job>, names: Names, data: GameData, set
             )
         }
         wide { Options(settings, onChange) }
+        if (tracks.isNotEmpty()) wide { Choice(listOf(false, true), timeline, { if (it) "Linea del tempo" else "Elenco" }) { timeline = it } }
+        if (timeline && tracks.isNotEmpty()) {
+            wide { TimelinePanel(tracks, settings, names, now) }
+            wide { Unofficial() }
+            return@Columns
+        }
         if (choice != null) wide { Choice(choices, choice, { it }) { chosen = it } }
         if (choice == GEAR) gear(village, data, names, settings, uses, onChange)
         slots.firstOrNull { short(it) == choice }?.let { slot ->

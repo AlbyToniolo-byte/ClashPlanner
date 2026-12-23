@@ -73,7 +73,8 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 
 - L'API non pubblica i livelli delle difese avversarie: l'app propone il massimo del municipio scelto e lo correggi guardando la base.
 - Scegli gli equipaggiamenti da usare insieme, per esempio Freccia gigante e Zaino a razzo oppure la Sfera infuocata: il loro danno si toglie dai punti vita e gli incantesimi coprono il resto. Sulla Difesa aerea la Freccia vale doppio.
-- Le combinazioni sono in ordine di spazio occupato. Ognuna dice quanto danno avanza e quanti punti vita resterebbero con un fulmine in meno.
+- L'app imposta da sola la combinazione di fulmini e terremoti che occupa meno spazio. Puoi cambiarla a mano, e vedi subito se l'edificio cade, quanto danno avanza o quanti punti vita restano. Se cambi edificio, equipaggiamenti o livelli, la proposta si ricalcola.
+- Sotto trovi le altre proporzioni possibili: toccane una per impostarla.
 - Il castello del clan è immune al Fulmine: contano solo equipaggiamenti e terremoti. L'app elenca anche le altre combinazioni possibili con i tuoi livelli, fino a cinque terremoti. La Sfera infuocata punta la difesa più vicina, quindi il castello deve stare nell'area dell'esplosione.
 - Il conto vale per un solo edificio. Ogni equipaggiamento deve colpirlo una volta. Non considera raggio e riparazioni dei costruttori. Mancano le difese artigianali, i cui punti vita dipendono dai moduli.
 

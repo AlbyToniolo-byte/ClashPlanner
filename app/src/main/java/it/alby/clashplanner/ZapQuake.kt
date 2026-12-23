@@ -72,8 +72,12 @@ data class Combo(val lightnings: Int, val earthquakes: Int, val space: Int, val 
  */
 fun quakeDamage(hitpoints: Int, permille: Int, count: Int) = (1..count).sumOf { hitpoints.toLong() * permille / (1000L * (2 * it - 1)) }.toInt()
 
+/** Punti vita che restano dopo i danni [gear] degli equipaggiamenti e gli incantesimi; sotto zero è il danno in più. */
+fun remaining(hitpoints: Int, lightning: Int, permille: Int, gear: Int, lightnings: Int, earthquakes: Int) =
+    hitpoints - gear - lightnings * lightning - quakeDamage(hitpoints, permille, earthquakes)
+
 /** Spazio per incantesimi al massimo: 11 dell'esercito e 4 del castello. Oltre, una combinazione non si può schierare. */
-private const val MAX_SPACE = 15
+const val MAX_SPACE = 15
 
 /**
  * Combinazioni di incantesimi che finiscono la difesa dopo i danni [gear] degli equipaggiamenti, dalla meno ingombrante.
@@ -84,7 +88,7 @@ fun combos(hitpoints: Int, lightning: Int, permille: Int, gear: Int = 0, lightni
     val found = mutableListOf<Combo>()
     var quakes = 0
     while (true) {
-        val left = hitpoints - gear - quakeDamage(hitpoints, permille, quakes)
+        val left = remaining(hitpoints, lightning, permille, gear, 0, quakes)
         // Senza Fulmine valgono solo le combinazioni in cui non resta nulla.
         if (left <= 0 || lightning > 0) {
             val zaps = if (left <= 0) 0 else (left + lightning - 1) / lightning

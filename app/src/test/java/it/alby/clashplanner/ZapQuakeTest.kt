@@ -108,6 +108,22 @@ class ZapQuakeTest {
         assertEquals(listOf(null, 600, 5600, 6200), listOf(2, 3, 16, 19).map { th -> data.defenses.getValue(CLAN_CASTLE).run { maxLevel(th)?.let { hitpoints(it) } } })
     }
 
+    /** La prima combinazione è quella che l'app imposta da sola. */
+    @Test fun `la combinazione proposta basta e con un fulmine in meno no`() {
+        for ((id, d) in data.defenses) for (level in 1..d.levels.size) for (used in listOf(0, 9, 18)) {
+            val hitpoints = d.hitpoints(level)
+            val gear = if (used == 0) 0 else gear(90000017, id, used)
+            val lightning = if (d.lightningProof) 0 else 720
+            val best = combos(hitpoints, lightning, 290, gear).firstOrNull() ?: continue
+            fun left(lightnings: Int) = remaining(hitpoints, lightning, 290, gear, lightnings, best.earthquakes)
+            assertEquals(-best.spare, left(best.lightnings))
+            assertTrue(left(best.lightnings) <= 0)
+            if (best.lightnings > 0) assertTrue(left(best.lightnings - 1) > 0)
+        }
+        // Scagliapietre 7 con Freccia 18 e Zaino 27: un fulmine e un terremoto bastano, senza il terremoto no.
+        assertEquals(listOf(-252, 1430), listOf(1, 0).map { remaining(5800, 720, 290, 3650, 1, it) })
+    }
+
     /** La wiki indica Sfera infuocata e 1 o 2 terremoti come modo usuale di abbattere il castello. */
     @Test fun `il castello cade con equipaggiamenti e terremoti`() {
         val gear = listOf(90000017 to 18, 90000053 to 27, 90000022 to 27).associate { (id, level) -> id to gear(id, CLAN_CASTLE, level) }

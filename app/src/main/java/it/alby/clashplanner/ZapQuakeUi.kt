@@ -55,6 +55,12 @@ fun ZapQuake(village: Village, names: Names) {
     val permille = data.earthquake.getOrElse(quake - 1) { 0 }
     val gearDamage = gear.sumOf { (_, g, used) -> g.on(id, used.intValue) }
 
+    val found = combos(hitpoints, lightning, permille, gearDamage, data.lightningSpace, data.earthquakeSpace)
+    // Si propone la combinazione meno ingombrante. Le correzioni a mano valgono finché non cambia ciò da cui dipende.
+    val best = found.firstOrNull()
+    var zaps by rememberSaveable(id, hitpoints, lightning, permille, gearDamage) { mutableIntStateOf(best?.lightnings ?: 0) }
+    var quakes by rememberSaveable(id, hitpoints, lightning, permille, gearDamage) { mutableIntStateOf(best?.earthquakes ?: 0) }
+
     @Composable
     fun choices(modifier: Modifier) = Column(modifier, Arrangement.spacedBy(8.dp)) {
         Panel {
@@ -86,12 +92,12 @@ fun ZapQuake(village: Village, names: Names) {
             if (gearDamage > 0) Line("Punti vita da finire con gli incantesimi", NUMBER.format((hitpoints - gearDamage).coerceAtLeast(0)))
         }
         Panel {
-            Text("I tuoi incantesimi", style = MaterialTheme.typography.titleMedium)
+            Text("Livello dei tuoi incantesimi", style = MaterialTheme.typography.titleMedium)
             for ((spell, value, set) in listOf(Triple(LIGHTNING, zap) { v: Int -> zap = v }, Triple(EARTHQUAKE, quake) { v: Int -> quake = v })) {
                 if (spell == LIGHTNING && defense.lightningProof) continue
                 val own = mine(spell)
                 val last = (if (spell == LIGHTNING) data.lightning else data.earthquake).size
-                Stepper(if (spell == LIGHTNING) "Fulmine" else "Terremoto", value, 0..last, if (own == 0) "Non risulta nel villaggio" else "Tuo livello: $own", spell, set)
+                Stepper(if (spell == LIGHTNING) "Fulmine" else "Terremoto", value, 0..last, if (own == 0) "Non risulta nel villaggio" else "Tuo livello: $own", spell, onChange = set)
             }
             if (defense.lightningProof) Soft("Il Fulmine non danneggia questo edificio.")
         }
@@ -99,9 +105,33 @@ fun ZapQuake(village: Village, names: Names) {
 
     @Composable
     fun results(modifier: Modifier) = Column(modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp)) {
-        val found = combos(hitpoints, lightning, permille, gearDamage, data.lightningSpace, data.earthquakeSpace)
-        if (found.isEmpty()) Panel { Text(if (defense.lightningProof) "Così l'edificio resta in piedi: aggiungi un equipaggiamento." else "Così l'edificio resta in piedi. Aggiungi il Fulmine o un equipaggiamento.", style = MaterialTheme.typography.bodyMedium) }
-        for (c in found) Result(c, gear.filter { it.third.intValue > 0 }.map { names[it.first] })
+        Panel {
+            // Altezza fissa: quando compare «Ripristina» i pulsanti sotto non devono spostarsi mentre li si tocca.
+            Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Quanti incantesimi", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (best != null && (zaps != best.lightnings || quakes != best.earthquakes)) TextButton({ zaps = best.lightnings; quakes = best.earthquakes }) { Text("Ripristina") }
+            }
+            val left = remaining(hitpoints, lightning, permille, gearDamage, zaps, quakes)
+            val space = zaps * data.lightningSpace + quakes * data.earthquakeSpace
+            // Con incantesimi di livello basso la proposta può superare lo spazio disponibile.
+            val most = 0..maxOf(MAX_SPACE, found.maxOfOrNull { maxOf(it.lightnings, it.earthquakes) } ?: 0)
+            if (lightning > 0) Stepper("Fulmini", zaps, most, picture = LIGHTNING, zero = "0") { zaps = it }
+            if (permille > 0) Stepper("Terremoti", quakes, most, picture = EARTHQUAKE, zero = "0") { quakes = it }
+            Text(
+                if (left <= 0) "Edificio distrutto" else "Restano ${NUMBER.format(left)} PV",
+                color = if (left <= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium,
+            )
+            if (left <= 0) Soft("${NUMBER.format(-left)} di danno in più")
+            if (left <= 0 && zaps > 0 && left + lightning > 0) Soft("Con un fulmine in meno: ${NUMBER.format(left + lightning)} PV residui")
+            Line("Spazio occupato", count(space, "spazio", "spazi"))
+            if (space > MAX_SPACE) Soft("Sono più dei $MAX_SPACE spazi disponibili al massimo tra esercito e castello.")
+        }
+        if (found.isEmpty()) Panel { Text(if (defense.lightningProof) "I soli terremoti non bastano: aggiungi un equipaggiamento." else "I soli terremoti non bastano: aggiungi il Fulmine o un equipaggiamento.", style = MaterialTheme.typography.bodyMedium) }
+        val others = found.filter { it != best && (it.lightnings != zaps || it.earthquakes != quakes) }
+        if (others.isNotEmpty()) Panel {
+            Text("Altre proporzioni", style = MaterialTheme.typography.titleMedium)
+            for (c in others) Option(spells(c), count(c.space, "spazio", "spazi")) { zaps = c.lightnings; quakes = c.earthquakes }
+        }
         if (defense.lightningProof) Others(gear, id, hitpoints, permille, data.earthquakeSpace, village, names)
         Panel {
             Soft(
@@ -127,26 +157,28 @@ private fun Others(gear: List<Triple<Int, Ability, MutableIntState>>, target: In
     val others = quakeCombos(hitpoints, permille, damage, space).filter { it.first != chosen }
     if (others.isNotEmpty()) Panel {
         Text("Altre combinazioni con i tuoi livelli", style = MaterialTheme.typography.titleMedium)
-        for ((items, c) in others) Line(gear.filter { it.first in items }.joinToString(" + ") { names[it.first] }, if (c.earthquakes == 0) "da soli" else count(c.earthquakes, "terremoto", "terremoti"))
+        for ((items, c) in others) Option(gear.filter { it.first in items }.joinToString(" + ") { names[it.first] }, spells(c)) {
+            // I terremoti si impostano da soli, perché dipendono dagli equipaggiamenti.
+            for ((item, g, used) in gear) used.intValue = if (item !in items) 0 else if (used.intValue > 0) used.intValue else levels.getValue(item).coerceAtMost(g.damage.size)
+        }
     }
 }
 
 private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
+private fun spells(c: Combo) = listOfNotNull(
+    if (c.lightnings > 0) count(c.lightnings, "fulmine", "fulmini") else null,
+    if (c.earthquakes > 0) count(c.earthquakes, "terremoto", "terremoti") else null,
+).joinToString(" + ").ifEmpty { "da soli" }
+
+/** Una combinazione che, toccata, si imposta. */
 @Composable
-private fun Result(c: Combo, gear: List<String>) = Panel {
-    val parts = gear + listOfNotNull(
-        if (c.lightnings > 0) count(c.lightnings, "fulmine", "fulmini") else null,
-        if (c.earthquakes > 0) count(c.earthquakes, "terremoto", "terremoti") else null,
-    )
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(parts.joinToString(" + "), style = MaterialTheme.typography.titleMedium)
-            Soft("PV residui: 0, con ${NUMBER.format(c.spare)} di danno in più")
-            if (c.lightnings > 0) Soft("Con un fulmine in meno: ${NUMBER.format(c.short)} PV residui")
-        }
-        Text(count(c.space, "spazio", "spazi"), style = MaterialTheme.typography.titleMedium, softWrap = false)
-    }
+private fun Option(label: String, value: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Imposta", role = Role.Button, onClick = onClick),
+    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    Text(value, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable
@@ -169,7 +201,7 @@ private fun Defenses(id: Int, level: Int, present: List<Int>, names: Names, onSe
 
 /** Più comodo di una fila di livelli da scorrere: di solito ci si sposta di uno o due dal valore proposto. */
 @Composable
-private fun Stepper(label: String, value: Int, range: IntRange, note: String = "", picture: Int? = null, onChange: (Int) -> Unit) =
+private fun Stepper(label: String, value: Int, range: IntRange, note: String = "", picture: Int? = null, zero: String = "no", onChange: (Int) -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (picture != null) Picture(picture, R.drawable.ic_lab, Slot.LAB.tint(), 40)
         Column(Modifier.weight(1f)) {
@@ -182,7 +214,7 @@ private fun Stepper(label: String, value: Int, range: IntRange, note: String = "
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             button("−", "diminuisci", value - 1)
-            Text(if (value == 0) "no" else "$value", Modifier.widthIn(min = 36.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+            Text(if (value == 0) zero else "$value", Modifier.widthIn(min = 36.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
             button("+", "aumenta", value + 1)
         }
     }

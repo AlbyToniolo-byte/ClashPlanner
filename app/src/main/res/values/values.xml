@@ -1,10 +1,30 @@
 <resources>
     <string name="app_name">Clash Planner</string>
     <string name="tile_label">Importa villaggio</string>
-    <string name="widget_description">Costruttori liberi, prossime scadenze e mossa successiva</string>
+    <string name="widget_summary">Riepilogo</string>
+    <string name="widget_summary_description">Costruttori liberi, prossime scadenze, mossa successiva e guerra</string>
+    <string name="widget_next">Prossima scadenza</string>
+    <string name="widget_next_description">Il primo lavoro a finire, con il conto alla rovescia</string>
+    <string name="widget_timers">Lavori in corso</string>
+    <string name="widget_timers_description">Tutti i timer, dal primo a finire</string>
+    <string name="widget_moves">Prossime mosse</string>
+    <string name="widget_moves_description">Cosa avviare, quando e quanto costa</string>
+    <string name="widget_battle">Battaglie</string>
+    <string name="widget_battle_description">Punteggio della guerra, attacchi da fare e classificata</string>
     <color name="widget_bg">#F5F5F5</color>
     <color name="widget_text">#1C1C1C</color>
     <color name="widget_accent">#7A5600</color>
+    <color name="widget_soft">#5C5C5C</color>
+    <!-- Stessi colori di Slot.tint(): un widget non può leggere il tema di Compose. -->
+    <color name="widget_builder">#9A5B00</color>
+    <color name="widget_lab">#2C5FA8</color>
+    <color name="widget_pet">#2C7A36</color>
+    <color name="widget_helper">#0E6F74</color>
+    <color name="widget_other">#655F54</color>
+    <color name="dynamic_bg">@android:color/system_accent2_50</color>
+    <color name="dynamic_text">@android:color/system_neutral1_900</color>
+    <color name="dynamic_soft">@android:color/system_neutral2_700</color>
+    <color name="dynamic_accent">@android:color/system_accent1_600</color>
     <color name="app_bg">#F5F5F5</color>
     <style name="App" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowBackground">@color/app_bg</item>
@@ -13,30 +33,23 @@
         <item name="android:windowNoTitle">true</item>
     </style>
     <style name="Transparent" parent="android:Theme.Translucent.NoTitleBar" />
-    <style name="WidgetRow">
+    <style name="WidgetFill">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:gravity">center_vertical</item>
-        <item name="android:orientation">horizontal</item>
+        <item name="android:layout_height">match_parent</item>
     </style>
-    <style name="WidgetIcon">
-        <item name="android:layout_width">20dp</item>
-        <item name="android:layout_height">20dp</item>
-        <item name="android:layout_marginEnd">6dp</item>
-        <item name="android:importantForAccessibility">no</item>
-        <item name="android:visibility">gone</item>
-    </style>
-    <style name="WidgetLine">
-        <item name="android:layout_width">match_parent</item>
+    <style name="WidgetText">
+        <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/widget_text</item>
         <item name="android:textSize">13sp</item>
+        <item name="android:fontFeatureSettings">tnum</item>
     </style>
-    <style name="WidgetTitle" parent="WidgetLine">
-        <item name="android:textColor">@color/widget_accent</item>
+    <style name="WidgetStrong" parent="WidgetText">
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="WidgetTitle" parent="WidgetStrong">
         <item name="android:textSize">16sp</item>
-        <item name="android:textStyle">bold</item>
     </style>
 </resources>

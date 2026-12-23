@@ -51,12 +51,13 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 ### Fuori dall'app
 
 - **Avvisi** quando finisce un miglioramento e quando un aiutante è disponibile. Con la chiave API, anche quando restano attacchi da fare in guerra o in classificata prima della scadenza.
-- **Widget 4x2**: costruttori liberi, prossime scadenze e mossa successiva.
+- **Cinque widget**: Riepilogo, Prossima scadenza, Lavori in corso, Prossime mosse e Battaglie. Sotto le 24 ore il conto alla rovescia scorre al secondo. Quando ne aggiungi uno si apre una finestra con l'anteprima dal vivo: scegli cosa mostrare, colori, trasparenza, dettagli e cosa apre il tocco. Per cambiarli tieni premuto il widget sulla Home e apri le sue impostazioni.
 - **Riquadro rapido** «Importa villaggio»: importa senza aprire l'app.
 - **Importazione automatica**, facoltativa: all'uscita dal gioco legge l'esportazione appena copiata. Legge solo ciò che è stato copiato durante il gioco.
 
 <div align="center">
-<img src="docs/schermate/widget.webp" width="370" alt="Widget con costruttori liberi, prossime scadenze e mossa successiva">
+<img src="docs/schermate/widget.webp" width="520" alt="I cinque widget: riepilogo, battaglie, lavori in corso, prossime mosse e prossima scadenza">
+<img src="docs/schermate/widget-impostazioni.webp" width="200" alt="Finestra di un widget: anteprima, cosa mostrare, aspetto e trasparenza">
 </div>
 
 ### Come ragiona il piano

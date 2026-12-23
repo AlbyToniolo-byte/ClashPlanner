@@ -75,9 +75,8 @@ private fun Hero(village: Village, names: Names, now: Long) {
         Row(Modifier.padding(top = 24.dp), Arrangement.spacedBy(4.dp)) {
             repeat(total) { Box(Modifier.weight(1f).height(8.dp).background(if (it < busy) Gold else Color.White.copy(alpha = 0.2f), CircleShape)) }
         }
-        val free = total - busy
         Text(
-            when (free) { 0 -> "Tutti i $total costruttori al lavoro"; 1 -> "1 costruttore libero su $total"; else -> "$free costruttori liberi su $total" },
+            builderLine(total, busy),
             Modifier.padding(top = 8.dp), color = Color.White, style = MaterialTheme.typography.labelLarge,
         )
     }

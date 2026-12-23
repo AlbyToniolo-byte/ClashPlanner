@@ -1,6 +1,6 @@
 # Dati di terze parti
 
-`app/src/main/assets/names.json`, `upgrades.json`, `leagues.json` e `api_names.json` derivano da [clashy.py](https://github.com/ClashKingInc/clashy.py), distribuito con questa licenza:
+`app/src/main/assets/names.json`, `upgrades.json`, `leagues.json`, `api_names.json` e `zapquake.json` derivano da [clashy.py](https://github.com/ClashKingInc/clashy.py), distribuito con questa licenza:
 
 ```
 MIT License
@@ -24,6 +24,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+Il danno del Terremoto in `zapquake.json` non è in quei dati. Provenienza e verifiche del 23/12/2026:
+
+- Percentuali per livello (14,5, 17, 21, 25 e 29% dei punti vita massimi, 29% anche dal livello 6 all'8): [Earthquake Spell](https://clashofclans.fandom.com/wiki/Earthquake_Spell), Clash of Clans Wiki, testi [CC BY-SA 3.0](https://www.fandom.com/licensing).
+- Colpi ripetuti (un terzo, un quinto, un settimo): stessa pagina e note di versione di Supercell di settembre 2015, riportate in [Version History/2015](https://clashofclans.fandom.com/wiki/Version_History/2015), con l'esempio 25%, 25/3%, 25/5%, 25/7%.
+- Esempi usati nei test: la Difesa aerea di livello 6 nella pagina [Lightning Spell](https://clashofclans.fandom.com/wiki/Lightning_Spell/Home_Village) e la [tabella ZapQuake di WebHat](https://www.webhat.in/clash-of-clan-wiki/clash-of-clans-zapquake-table/), che coincide in tutte le righe con zero e un terremoto. Con due terremoti la tabella conta un fulmine in più in 11 righe su 175, perché calcola il secondo sui punti vita rimasti: qui si segue la nota di Supercell.
+- Dalla wiki viene anche il municipio della [Torre pirotecnica](https://clashofclans.fandom.com/wiki/Firecracker_Tower).
 
 Le icone in `app/src/main/res/drawable` (esclusi `ic_bg`, `ic_fg`, `ic_mono`, `ic_tile` e `widget_bg`) riprendono le [Material Icons](https://github.com/google/material-design-icons) di Google, licenza [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 

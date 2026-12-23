@@ -1,4 +1,4 @@
-// Rigenera names.json, upgrades.json, leagues.json e api_names.json in app/src/main/assets dai dati di gioco di ClashKingInc/clashy.py (MIT).
+// Rigenera names.json, upgrades.json, leagues.json, api_names.json e zapquake.json in app/src/main/assets dai dati di gioco di ClashKingInc/clashy.py (MIT).
 // Uso, dalla radice del progetto: node tools/gamedata.mjs   (richiede gh autenticato)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -76,9 +76,36 @@ if (check?.cost !== 26000000 || check.seconds !== 1166400) console.warn('ATTENZI
 const axe = Object.values(upgrades[90000063].steps).reduce((t, { cost }) => [t[0] + cost.shiny_ore, t[1] + cost.glowy_ore, t[2] + cost.starry_ore], [0, 0, 0]);
 if (axe.join() !== '79760,5100,705') console.warn('ATTENZIONE: totale dell\'Ascia delle tormente diverso da quello ufficiale', axe);
 
+// ZapQuake: punti vita delle difese e danno di Fulmine e Terremoto. Le Officine artigianali restano fuori: i loro punti vita dipendono dai moduli.
+// La capanna del costruttore non è classificata come difesa, ma dal livello 2 spara.
+const HUT = 1000015, CRAFTED = 1000097;
+// La Torre pirotecnica arriva con il municipio 19 (wiki), che la fonte non indica.
+const UNKNOWN_TOWN_HALL = { 1000108: 19 };
+// Per arrivare a certi municipi una difesa va fusa con il municipio stesso, e da lì in poi non esiste più.
+const merged = Object.fromEntries(data.buildings.find((b) => b._id === 1000001).levels.flatMap((l) => (l.merge_requirement ?? []).map((m) => [m._id, l.level])));
+const defenses = {};
+for (const b of data.buildings) {
+  if (b.village !== 'home' || b._id === CRAFTED || (b.type !== 'Defense' && b._id !== HUT)) continue;
+  const charge = b.levels.at(-1).supercharge;
+  let extra = 0;
+  defenses[b._id] = {
+    levels: b.levels.map((l) => [l.hitpoints, l.required_townhall ?? UNKNOWN_TOWN_HALL[b._id]]),
+    ...(merged[b._id] ? { until: merged[b._id] - 1 } : {}),
+    // Ogni carica aggiunge il proprio bonus a quelle precedenti.
+    ...(charge ? { charges: { townHall: charge.required_townhall, extra: charge.levels.map((l) => (extra += l.hitpoints_buff)) } } : {}),
+  };
+}
+const spell = (id) => data.spells.find((x) => x._id === id);
+const lightning = spell(26000000), quake = spell(26000010);
+// La fonte riporta danno 0 per il Terremoto: millesimi dei punti vita massimi dalla wiki, vedi THIRD_PARTY.md.
+const QUAKE = [145, 170, 210, 250, 290, 290, 290, 290];
+if (quake.levels.some((l) => l.damage) || quake.levels.length !== QUAKE.length) console.warn('ATTENZIONE: i dati del Terremoto sono cambiati nella fonte, ricontrollare QUAKE');
+const zapquake = { lightning: { space: lightning.housing_space, damage: lightning.levels.map((l) => l.damage) }, earthquake: { space: quake.housing_space, permille: QUAKE }, defenses };
+
 mkdirSync('app/src/main/assets', { recursive: true });
 writeFileSync('app/src/main/assets/names.json', JSON.stringify(names, null, 1) + '\n');
 writeFileSync('app/src/main/assets/upgrades.json', JSON.stringify({ source: sha, date, items: upgrades }) + '\n');
 writeFileSync('app/src/main/assets/api_names.json', JSON.stringify(api, null, 1) + '\n');
 writeFileSync('app/src/main/assets/leagues.json', JSON.stringify(leagues, null, 1) + '\n');
+writeFileSync('app/src/main/assets/zapquake.json', JSON.stringify({ source: sha, date, ...zapquake }) + '\n');
 console.log(`${Object.keys(names).length} nomi, ${Object.keys(upgrades).length} voci con miglioramenti, dati del ${date} (${sha.slice(0, 7)})`);

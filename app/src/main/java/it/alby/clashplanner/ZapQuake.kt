@@ -1,0 +1,79 @@
+package it.alby.clashplanner
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** [until] è l'ultimo municipio in cui la difesa esiste. [charges] sono i punti vita aggiunti da ogni supercarica, solo all'ultimo livello. */
+class Defense(val levels: List<Pair<Int, Int>>, private val until: Int, private val chargeTownHall: Int, private val charges: List<Int>) {
+    /** Livello massimo a quel municipio; null se la difesa non c'è. */
+    fun maxLevel(townHall: Int) = levels.indexOfLast { it.second <= townHall }.takeIf { it >= 0 && townHall <= until }?.plus(1)
+    fun maxCharge(level: Int, townHall: Int) = if (level == levels.size && townHall >= chargeTownHall) charges.size else 0
+    fun hitpoints(level: Int, charge: Int = 0) = levels[level - 1].first + if (charge > 0) charges[charge - 1] else 0
+}
+
+class ZapData(json: String) {
+    /** Danno di ogni livello del Fulmine e, in millesimi dei punti vita massimi, del Terremoto. */
+    val lightning: List<Int>
+    val earthquake: List<Int>
+    val lightningSpace: Int
+    val earthquakeSpace: Int
+    val defenses: Map<Int, Defense>
+    val townHalls: IntRange
+
+    init {
+        fun JSONArray.ints() = List(length()) { getInt(it) }
+        val root = JSONObject(json)
+        val zap = root.getJSONObject("lightning")
+        val quake = root.getJSONObject("earthquake")
+        lightning = zap.getJSONArray("damage").ints()
+        lightningSpace = zap.getInt("space")
+        earthquake = quake.getJSONArray("permille").ints()
+        earthquakeSpace = quake.getInt("space")
+        val all = root.getJSONObject("defenses")
+        defenses = all.keys().asSequence().associate { id ->
+            val o = all.getJSONObject(id)
+            val levels = o.getJSONArray("levels")
+            val charges = o.optJSONObject("charges")
+            id.toInt() to Defense(
+                List(levels.length()) { levels.getJSONArray(it).run { getInt(0) to getInt(1) } }, o.optInt("until", Int.MAX_VALUE),
+                charges?.getInt("townHall") ?: 0, charges?.getJSONArray("extra")?.ints().orEmpty(),
+            )
+        }
+        val needed = defenses.values.flatMap { d -> d.levels.map { it.second } }
+        townHalls = needed.min()..needed.max()
+    }
+
+    companion object {
+        fun load(context: Context) = ZapData(context.assets.open("zapquake.json").bufferedReader().use { it.readText() })
+    }
+}
+
+/** [spare] è il danno in più del necessario, [short] i punti vita che resterebbero con un fulmine in meno. */
+data class Combo(val lightnings: Int, val earthquakes: Int, val space: Int, val spare: Int, val short: Int)
+
+/**
+ * Danno di più terremoti sulla stessa difesa: il primo pieno, poi un terzo, un quinto, un settimo… sempre dei punti vita massimi.
+ * Ogni colpo è arrotondato per difetto: il gioco non pubblica il suo arrotondamento, e così il conto non promette mai un punto di troppo.
+ */
+fun quakeDamage(hitpoints: Int, permille: Int, count: Int) = (1..count).sumOf { hitpoints.toLong() * permille / (1000L * (2 * it - 1)) }.toInt()
+
+/**
+ * Combinazioni che distruggono la difesa, dalla meno ingombrante. Altri terremoti entrano solo se fanno risparmiare fulmini
+ * senza occupare più spazio della combinazione precedente.
+ */
+fun combos(hitpoints: Int, lightning: Int, permille: Int, lightningSpace: Int = 1, earthquakeSpace: Int = 1): List<Combo> {
+    if (lightning <= 0) return emptyList() // i soli terremoti non finiscono mai una difesa
+    val found = mutableListOf<Combo>()
+    var quakes = 0
+    while (true) {
+        val left = (hitpoints - quakeDamage(hitpoints, permille, quakes)).coerceAtLeast(0)
+        val zaps = (left + lightning - 1) / lightning
+        val space = zaps * lightningSpace + quakes * earthquakeSpace
+        if (found.isEmpty() || zaps < found.last().lightnings && space <= found.last().space)
+            found += Combo(zaps, quakes, space, zaps * lightning - left, if (zaps > 0) left - (zaps - 1) * lightning else 0)
+        quakes++
+        if (zaps == 0 || permille <= 0 || quakes * earthquakeSpace >= found.first().space) break
+    }
+    return found.sortedWith(compareBy({ it.space }, { it.earthquakes }))
+}

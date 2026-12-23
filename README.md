@@ -30,9 +30,17 @@ Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa q
 | Scheda | Cosa mostra |
 |---|---|
 | **In corso** | Il prossimo miglioramento a finire, i costruttori liberi, i lavori da avviare adesso e i timer di costruttori, laboratorio, casa degli animali, base del costruttore e aiutanti. |
-| **Piano** | La coda dei prossimi lavori di costruttori, laboratorio e animali, con costo, durata e data in cui tutto sarà al massimo per il municipio attuale. Riassume le risorse necessarie per i lavori dei prossimi 7 e 30 giorni. Mostra anche gli equipaggiamenti e sconsiglia la guerra se un eroe è in miglioramento. |
+| **Piano** | La coda dei prossimi lavori di costruttori, laboratorio e animali, con costo, durata e data in cui tutto sarà al massimo per il municipio attuale. Riassume le risorse necessarie per i lavori dei prossimi 7 e 30 giorni. La linea del tempo mostra chi lavora a cosa e quando. Mostra anche gli equipaggiamenti e sconsiglia la guerra se un eroe è in miglioramento. |
 | **Battaglie** | Facoltativa, richiede una chiave API. Guerra e lega tra clan con stelle, distruzione, attacchi rimasti e basi da attaccare. Classificata con zona di promozione o retrocessione, statistiche e settimane precedenti. Con la chiave si aggiornano anche i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti. |
-| **Villaggio** | Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. |
+| **Villaggio** | Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. ZapQuake: quanti fulmini e terremoti servono per distruggere una difesa, con i livelli dei tuoi incantesimi. |
+
+<div align="center">
+
+| Linea del tempo | ZapQuake |
+|:---:|:---:|
+| <img src="docs/schermate/linea-del-tempo.webp" width="200" alt="Linea del tempo: una riga per costruttore, laboratorio e animali, con i giorni della lega evidenziati"> | <img src="docs/schermate/zapquake.webp" width="200" alt="ZapQuake: difesa scelta, livelli degli incantesimi e combinazioni ordinate per spazio"> |
+
+</div>
 
 Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il contenuto si dispone su due colonne.
 
@@ -56,11 +64,18 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 - **Costruttori**: prima edifici dell'esercito, poi eroi, depositi, difese, infine trappole e collettori.
 - **Laboratorio e animali**: prima ciò che compare negli eserciti salvati, poi i potenziamenti più rapidi.
 - **Stella**: mette un elemento davanti agli altri.
-- **Regole modificabili**: numero massimo di eroi in miglioramento insieme (predefinito 2), eroi liberi nei giorni della lega tra clan (dal 2 all'11 del mese), mesi con Pass Oro e relativo sconto.
+- **Regole modificabili**: numero massimo di eroi in miglioramento insieme (predefinito 2), eroi liberi nei giorni della lega tra clan (dal 2 all'11 del mese), ore attive, mesi con Pass Oro e relativo sconto.
+- **Ore attive**, spente in partenza: i lavori partono solo nella fascia in cui giochi, ma possono finire a qualsiasi ora. Se inizio e fine coincidono la fascia è tutto il giorno.
 - **Aiutanti**: le durate tengono conto di apprendista e assistente.
 
+### Come conta ZapQuake
+
+- L'API non pubblica i livelli delle difese avversarie: l'app propone il massimo del municipio scelto e lo correggi guardando la base.
+- Le combinazioni sono in ordine di spazio occupato. Ognuna dice quanto danno avanza e quanti punti vita resterebbero con un fulmine in meno.
+- Il conto vale per una sola difesa. Non considera raggio, riparazioni dei costruttori ed equipaggiamenti degli eroi. Mancano le difese artigianali, i cui punti vita dipendono dai moduli.
+
 > [!IMPORTANT]
-> Le date sono teoriche, perché il piano suppone risorse sempre sufficienti e nessuna pausa. Sono esclusi municipio, mura, edifici non ancora costruiti e Base del costruttore. I giorni in cui lo sconto del Pass Oro sale sono stimati.
+> Le date sono teoriche, perché il piano suppone risorse sempre sufficienti e nessuna pausa, salvo le ore attive. Sono esclusi municipio, mura, edifici non ancora costruiti e Base del costruttore. I giorni in cui lo sconto del Pass Oro sale sono stimati.
 
 ## Installazione
 
@@ -112,14 +127,15 @@ Nella scheda **Battaglie** serve una chiave API personale:
 | Comando | Cosa fa |
 |---|---|
 | `bash build.sh` | Esegue test, lint e APK. Senza la chiave di firma l'APK resta non firmato in `app/build/outputs/apk/release/`. |
-| `node tools/gamedata.mjs` | Rigenera nomi, costi e durate di gioco. |
+| `node tools/gamedata.mjs` | Rigenera nomi, costi, durate, punti vita delle difese e danno degli incantesimi. |
 | `node tools/icons.mjs` | Riscarica le icone di gioco. Va eseguito dopo `gamedata.mjs`. |
 
 Gli script Node richiedono `gh` (GitHub CLI) autenticato.
 
 ## Crediti e note legali
 
-- Nomi, costi e durate da [clashy.py](https://github.com/ClashKingInc/clashy.py) di ClashKing, licenza MIT.
+- Nomi, costi, durate e punti vita da [clashy.py](https://github.com/ClashKingInc/clashy.py) di ClashKing, licenza MIT.
+- Danno del Terremoto dalla [Clash of Clans Wiki](https://clashofclans.fandom.com/wiki/Earthquake_Spell), verificato con esempi pubblicati.
 - Immagini di gioco di Supercell, copiate senza modifiche da [ClashKingAssets](https://github.com/ClashKingInc/ClashKingAssets).
 - Dettagli e altre fonti in [THIRD_PARTY.md](THIRD_PARTY.md).
 

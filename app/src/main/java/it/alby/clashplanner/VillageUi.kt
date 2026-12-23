@@ -14,11 +14,13 @@ import androidx.compose.ui.unit.dp
 
 private const val PROGRESS = "Progressi"
 private const val ARMY_LINK = "Link esercito"
+private const val ZAPQUAKE = "ZapQuake"
 private val GROUPS = linkedMapOf(
     PROGRESS to emptyList(),
     "Eroi" to listOf("heroes", "equipment", "pets", "guardians", "helpers"),
     "Esercito" to listOf("units", "spells", "siege_machines"),
     ARMY_LINK to emptyList(),
+    ZAPQUAKE to emptyList(),
     "Edifici" to listOf("buildings", "traps"),
     "Base del costruttore" to listOf("heroes2", "units2", "buildings2", "traps2"),
 )
@@ -53,6 +55,7 @@ fun Levels(village: Village, names: Names, data: GameData) {
             link = it
             store.army = it
         }
+        if (group == ZAPQUAKE) wide { ZapQuake(village, names) }
         for (key in GROUPS.getValue(group)) {
             val list = village.sections[key] ?: continue
             wide { Header(SECTIONS.getValue(key)) }

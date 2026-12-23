@@ -100,10 +100,22 @@ class ZapQuakeTest {
         assertEquals(listOf(Combo(0, 0, 0, 850, 0)), combos(2150, 720, 290, gear(90000017, AIR_DEFENSE, 18)))
     }
 
-    /** Municipio, castello e depositi resistono ai fulmini, ma nessuna difesa è immune: basta che non siano nell'elenco. */
-    @Test fun `gli edifici immuni non sono tra le difese`() {
-        assertTrue(listOf(TOWN_HALL, 1000014, 1000003, 1000005, 1000024).none { it in data.defenses })
-        assertEquals(23, data.defenses.size)
+    /** Municipio e depositi resistono ai fulmini e restano fuori. Il castello c'è, perché terremoti ed equipaggiamenti lo danneggiano. */
+    @Test fun `solo il castello è immune al Fulmine`() {
+        assertTrue(listOf(TOWN_HALL, 1000003, 1000005, 1000024).none { it in data.defenses })
+        assertEquals(24, data.defenses.size)
+        assertEquals(setOf(CLAN_CASTLE), data.defenses.filterValues { it.lightningProof }.keys)
+        assertEquals(listOf(null, 600, 5600, 6200), listOf(2, 3, 16, 19).map { th -> data.defenses.getValue(CLAN_CASTLE).run { maxLevel(th)?.let { hitpoints(it) } } })
+    }
+
+    /** La wiki indica Sfera infuocata e 1 o 2 terremoti come modo usuale di abbattere il castello. */
+    @Test fun `il castello cade con equipaggiamenti e terremoti`() {
+        val gear = listOf(90000017 to 18, 90000053 to 27, 90000022 to 27).associate { (id, level) -> id to gear(id, CLAN_CASTLE, level) }
+        fun solve(hitpoints: Int) = quakeCombos(hitpoints, 290, gear).map { (g, c) -> g.map { it - 90000000 }.toSet() to c.earthquakes }
+        // Castello 15, 6200 PV: un terremoto ne toglie 1798, due 2397, tre 2756.
+        assertEquals(listOf(setOf(53, 22) to 0, setOf(17, 22) to 1, setOf(22) to 2, setOf(17, 53) to 3), solve(6200))
+        assertEquals("con la Sfera 27 il castello 11 vuole un terremoto, il 14 due", listOf(1, 2), listOf(5400, 6000).map { hp -> solve(hp).first { it.first == setOf(22) }.second })
+        assertEquals("i soli terremoti non bastano", emptyList<Any>(), quakeCombos(6200, 290, emptyMap()))
     }
 
     @Test fun `il livello proposto e il massimo del municipio`() {

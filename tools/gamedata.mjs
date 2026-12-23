@@ -78,18 +78,20 @@ if (axe.join() !== '79760,5100,705') console.warn('ATTENZIONE: totale dell\'Asci
 
 // ZapQuake: punti vita delle difese e danno di Fulmine, Terremoto ed equipaggiamenti. Le Officine artigianali restano fuori: i loro punti vita dipendono dai moduli.
 // La capanna del costruttore non è classificata come difesa, ma dal livello 2 spara.
-const HUT = 1000015, CRAFTED = 1000097;
+// Il castello del clan non spara, ma abbatterlo subito tiene dentro le truppe donate. Il Fulmine non lo danneggia, il Terremoto sì: vedi THIRD_PARTY.md.
+const HUT = 1000015, CRAFTED = 1000097, CASTLE = 1000014;
 // La Torre pirotecnica arriva con il municipio 19 (wiki), che la fonte non indica.
 const UNKNOWN_TOWN_HALL = { 1000108: 19 };
 // Per arrivare a certi municipi una difesa va fusa con il municipio stesso, e da lì in poi non esiste più.
 const merged = Object.fromEntries(data.buildings.find((b) => b._id === 1000001).levels.flatMap((l) => (l.merge_requirement ?? []).map((m) => [m._id, l.level])));
 const defenses = {};
 for (const b of data.buildings) {
-  if (b.village !== 'home' || b._id === CRAFTED || (b.type !== 'Defense' && b._id !== HUT)) continue;
+  if (b.village !== 'home' || b._id === CRAFTED || (b.type !== 'Defense' && b._id !== HUT && b._id !== CASTLE)) continue;
   const charge = b.levels.at(-1).supercharge;
   let extra = 0;
   defenses[b._id] = {
     levels: b.levels.map((l) => [l.hitpoints, l.required_townhall ?? UNKNOWN_TOWN_HALL[b._id]]),
+    ...(b._id === CASTLE ? { lightningProof: true } : {}),
     ...(merged[b._id] ? { until: merged[b._id] - 1 } : {}),
     // Ogni carica aggiunge il proprio bonus a quelle precedenti.
     ...(charge ? { charges: { townHall: charge.required_townhall, extra: charge.levels.map((l) => (extra += l.hitpoints_buff)) } } : {}),

@@ -32,8 +32,8 @@ fun ZapQuake(village: Village, names: Names) {
     val home = village.sections["buildings"]?.firstOrNull { it.id == TOWN_HALL }?.level ?: data.townHalls.last
 
     var townHall by rememberSaveable { mutableIntStateOf(home.coerceIn(data.townHalls)) }
-    var chosen by rememberSaveable { mutableIntStateOf(AIR_DEFENSE) }
-    val present = data.defenses.filterValues { it.maxLevel(townHall) != null }.keys.sortedBy { names[it] }
+    var chosen by rememberSaveable { mutableIntStateOf(CLAN_CASTLE) }
+    val present = data.defenses.filterValues { it.maxLevel(townHall) != null }.keys.sortedWith(compareBy({ it != CLAN_CASTLE }, { names[it] }))
     // Scendendo di municipio la difesa scelta può non esistere: si mostra un'altra, ma risalendo torna quella.
     val id = if (chosen in present) chosen else present.first()
     val defense = data.defenses.getValue(id)
@@ -50,19 +50,22 @@ fun ZapQuake(village: Village, names: Names) {
         val own = owned(item).coerceAtMost(g.damage.size)
         key(item) { Triple(item, g, rememberSaveable(own) { mutableIntStateOf(if (item == FIREBALL) 0 else own) }) }
     }
+    // Il Fulmine resta com'era scelto, ma qui non conta.
+    val lightning = if (defense.lightningProof) 0 else data.lightning.getOrElse(zap - 1) { 0 }
+    val permille = data.earthquake.getOrElse(quake - 1) { 0 }
     val gearDamage = gear.sumOf { (_, g, used) -> g.on(id, used.intValue) }
 
     @Composable
     fun choices(modifier: Modifier) = Column(modifier, Arrangement.spacedBy(8.dp)) {
         Panel {
-            Text("Difesa da distruggere", style = MaterialTheme.typography.titleMedium)
+            Text("Edificio da distruggere", style = MaterialTheme.typography.titleMedium)
             Defenses(id, level, present, names) { chosen = it }
             Stepper("Municipio avversario", townHall, data.townHalls) { townHall = it }
-            Stepper("Livello della difesa", level, 1..top, if (level == top) "Massimo per il municipio $townHall" else "Massimo: $top") { level = it }
+            Stepper("Livello dell'edificio", level, 1..top, if (level == top) "Massimo per il municipio $townHall" else "Massimo: $top") { level = it }
             val charges = defense.maxCharge(level, townHall)
             if (charges > 0) Stepper("Supercarica", charge, 0..charges) { charge = it }
             Line("Punti vita", NUMBER.format(hitpoints))
-            Soft("I livelli delle difese avversarie non sono pubblici: si parte dal massimo, correggi guardando la base nel gioco.")
+            Soft("I livelli degli edifici avversari non sono pubblici: si parte dal massimo, correggi guardando la base nel gioco.")
         }
         Panel {
             Text("I tuoi equipaggiamenti", style = MaterialTheme.typography.titleMedium)
@@ -85,28 +88,46 @@ fun ZapQuake(village: Village, names: Names) {
         Panel {
             Text("I tuoi incantesimi", style = MaterialTheme.typography.titleMedium)
             for ((spell, value, set) in listOf(Triple(LIGHTNING, zap) { v: Int -> zap = v }, Triple(EARTHQUAKE, quake) { v: Int -> quake = v })) {
+                if (spell == LIGHTNING && defense.lightningProof) continue
                 val own = mine(spell)
                 val last = (if (spell == LIGHTNING) data.lightning else data.earthquake).size
                 Stepper(if (spell == LIGHTNING) "Fulmine" else "Terremoto", value, 0..last, if (own == 0) "Non risulta nel villaggio" else "Tuo livello: $own", spell, set)
             }
+            if (defense.lightningProof) Soft("Il Fulmine non danneggia questo edificio.")
         }
     }
 
     @Composable
     fun results(modifier: Modifier) = Column(modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp)) {
-        val found = combos(hitpoints, data.lightning.getOrElse(zap - 1) { 0 }, data.earthquake.getOrElse(quake - 1) { 0 }, gearDamage, data.lightningSpace, data.earthquakeSpace)
-        if (found.isEmpty()) Panel { Text("Così la difesa resta in piedi. Aggiungi il Fulmine o un equipaggiamento.", style = MaterialTheme.typography.bodyMedium) }
+        val found = combos(hitpoints, lightning, permille, gearDamage, data.lightningSpace, data.earthquakeSpace)
+        if (found.isEmpty()) Panel { Text(if (defense.lightningProof) "Così l'edificio resta in piedi: aggiungi un equipaggiamento." else "Così l'edificio resta in piedi. Aggiungi il Fulmine o un equipaggiamento.", style = MaterialTheme.typography.bodyMedium) }
         for (c in found) Result(c, gear.filter { it.third.intValue > 0 }.map { names[it.first] })
+        if (defense.lightningProof) Others(gear, id, hitpoints, permille, data.earthquakeSpace, village, names)
         Panel {
             Soft(
-                "Ogni equipaggiamento deve colpire la difesa una volta, gli incantesimi vanno tutti lì: i costruttori possono ripararla. " +
-                    "Terremoti ripetuti valgono un terzo, un quinto, un settimo del primo.",
+                "Ogni equipaggiamento deve colpire l'edificio una volta, gli incantesimi vanno tutti lì: i costruttori possono ripararlo. " +
+                    "Terremoti ripetuti valgono un terzo, un quinto, un settimo del primo." +
+                    if (id == CLAN_CASTLE) " La Sfera infuocata punta la difesa più vicina: il castello deve stare nell'area dell'esplosione." else "",
             )
         }
     }
     BoxWithConstraints {
         if (maxWidth >= 640.dp) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { choices(Modifier.weight(1f)); results(Modifier.weight(1f)) }
         else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { choices(Modifier); results(Modifier) }
+    }
+}
+
+/** Le altre strade con i propri livelli, senza dover accendere e spegnere gli equipaggiamenti uno alla volta. */
+@Composable
+private fun Others(gear: List<Triple<Int, Ability, MutableIntState>>, target: Int, hitpoints: Int, permille: Int, space: Int, village: Village, names: Names) {
+    val levels = village.sections["equipment"].orEmpty().associate { it.id to it.level }
+    // Vale il livello scelto sopra; per quelli spenti, il proprio.
+    val damage = gear.associate { (item, g, used) -> item to g.on(target, if (used.intValue > 0) used.intValue else (levels[item] ?: 0).coerceAtMost(g.damage.size)) }.filterValues { it > 0 }
+    val chosen = gear.filter { it.third.intValue > 0 }.mapTo(mutableSetOf()) { it.first }
+    val others = quakeCombos(hitpoints, permille, damage, space).filter { it.first != chosen }
+    if (others.isNotEmpty()) Panel {
+        Text("Altre combinazioni con i tuoi livelli", style = MaterialTheme.typography.titleMedium)
+        for ((items, c) in others) Line(gear.filter { it.first in items }.joinToString(" + ") { names[it.first] }, if (c.earthquakes == 0) "da soli" else count(c.earthquakes, "terremoto", "terremoti"))
     }
 }
 
@@ -133,7 +154,7 @@ private fun Defenses(id: Int, level: Int, present: List<Int>, names: Names, onSe
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = "Cambia difesa", role = Role.DropdownList) { open = true },
+            Modifier.fillMaxWidth().clickable(onClickLabel = "Cambia edificio", role = Role.DropdownList) { open = true },
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Picture(id, R.drawable.ic_home, Slot.BUILDER.tint(), level = level)

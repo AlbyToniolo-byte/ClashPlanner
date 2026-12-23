@@ -19,7 +19,7 @@ Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa q
 
 | In corso | Piano | Battaglie | Villaggio |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/schermate/in-corso.webp" width="200" alt="Scheda In corso: timer, costruttori liberi e lavori da avviare"> | <img src="docs/schermate/piano.webp" width="200" alt="Scheda Piano: date finali, risorse necessarie e coda dei prossimi lavori"> | <img src="docs/schermate/battaglie.webp" width="200" alt="Scheda Battaglie: guerra tra clan con attacchi e basi rimaste"> | <img src="docs/schermate/villaggio.webp" width="200" alt="Scheda Villaggio: completamento del municipio e livelli guadagnati"> |
+| <img src="docs/schermate/in-corso.webp" width="200" alt="Scheda In corso: timer, costruttori liberi e lavori da avviare"> | <img src="docs/schermate/piano.webp" width="200" alt="Scheda Piano: date finali, risorse necessarie e coda dei prossimi lavori"> | <img src="docs/schermate/battaglie.webp" width="200" alt="Scheda Battaglie: guerra tra clan con attacchi e basi rimaste"> | <img src="docs/schermate/villaggio.webp" width="200" alt="Scheda Villaggio: completamento del municipio e riquadri per ZapQuake, eserciti e livelli"> |
 
 <sub>Schermate con dati inventati.</sub>
 
@@ -32,13 +32,13 @@ Importa l'esportazione del villaggio di Clash of Clans, mostra i timer, avvisa q
 | **In corso** | Il prossimo miglioramento a finire, i costruttori liberi, i lavori da avviare adesso e i timer di costruttori, laboratorio, casa degli animali, base del costruttore e aiutanti. |
 | **Piano** | La coda dei prossimi lavori di costruttori, laboratorio e animali, con costo, durata e data in cui tutto sarà al massimo per il municipio attuale. Riassume le risorse necessarie per i lavori dei prossimi 7 e 30 giorni. La linea del tempo mostra chi lavora a cosa e quando. Mostra anche gli equipaggiamenti e sconsiglia la guerra se un eroe è in miglioramento. |
 | **Battaglie** | Facoltativa, richiede una chiave API. Guerra e lega tra clan con stelle, distruzione, attacchi rimasti e basi da attaccare. Classificata con zona di promozione o retrocessione, statistiche e settimane precedenti. Con la chiave si aggiornano anche i livelli di eroi, animali, truppe, incantesimi ed equipaggiamenti. |
-| **Villaggio** | Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. ZapQuake: quanti fulmini e terremoti servono per finire una difesa dopo Freccia gigante, Zaino a razzo o Sfera infuocata, con i tuoi livelli. |
+| **Villaggio** | Tutte le voci in una schermata, a riquadri. Livelli attuali e massimi. Progressi, con percentuale di completamento e diario dei livelli guadagnati. Link esercito: incolla un link «Copia esercito» e mostra eroi, animali, equipaggiamenti, truppe, incantesimi e castello. L'esercito si può salvare con un nome, ricopiare o aprire nel gioco. ZapQuake: quanti fulmini e terremoti servono per finire il castello del clan o una difesa dopo Freccia gigante, Zaino a razzo o Sfera infuocata, con i tuoi livelli. |
 
 <div align="center">
 
 | Linea del tempo | ZapQuake |
 |:---:|:---:|
-| <img src="docs/schermate/linea-del-tempo.webp" width="200" alt="Linea del tempo: una riga per costruttore, laboratorio e animali, con i giorni della lega evidenziati"> | <img src="docs/schermate/zapquake.webp" width="200" alt="ZapQuake: difesa scelta, livelli degli incantesimi e combinazioni ordinate per spazio"> |
+| <img src="docs/schermate/linea-del-tempo.webp" width="200" alt="Linea del tempo: una riga per costruttore, laboratorio e animali, con i giorni della lega evidenziati"> | <img src="docs/schermate/zapquake.webp" width="200" alt="ZapQuake: castello del clan, livelli di equipaggiamenti e Terremoto"> |
 
 </div>
 
@@ -74,7 +74,8 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 - L'API non pubblica i livelli delle difese avversarie: l'app propone il massimo del municipio scelto e lo correggi guardando la base.
 - Scegli gli equipaggiamenti da usare insieme, per esempio Freccia gigante e Zaino a razzo oppure la Sfera infuocata: il loro danno si toglie dai punti vita e gli incantesimi coprono il resto. Sulla Difesa aerea la Freccia vale doppio.
 - Le combinazioni sono in ordine di spazio occupato. Ognuna dice quanto danno avanza e quanti punti vita resterebbero con un fulmine in meno.
-- Il conto vale per una sola difesa. Ogni equipaggiamento deve colpirla una volta. Non considera raggio e riparazioni dei costruttori. Mancano le difese artigianali, i cui punti vita dipendono dai moduli.
+- Il castello del clan è immune al Fulmine: contano solo equipaggiamenti e terremoti. L'app elenca anche le altre combinazioni possibili con i tuoi livelli, fino a cinque terremoti. La Sfera infuocata punta la difesa più vicina, quindi il castello deve stare nell'area dell'esplosione.
+- Il conto vale per un solo edificio. Ogni equipaggiamento deve colpirlo una volta. Non considera raggio e riparazioni dei costruttori. Mancano le difese artigianali, i cui punti vita dipendono dai moduli.
 
 > [!IMPORTANT]
 > Le date sono teoriche, perché il piano suppone risorse sempre sufficienti e nessuna pausa, salvo le ore attive. Sono esclusi municipio, mura, edifici non ancora costruiti e Base del costruttore. I giorni in cui lo sconto del Pass Oro sale sono stimati.

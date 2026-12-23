@@ -80,6 +80,9 @@ internal fun App(village: Village?, names: Names, data: GameData, plans: PlanSto
     val context = LocalContext.current
     ClashTheme {
         var page by rememberSaveable { mutableStateOf(Page.HOME) }
+        var group by rememberSaveable { mutableStateOf<String?>(null) }
+        // Toccare la scheda in cui si è già riporta al suo inizio.
+        val go = { p: Page -> if (p == page) group = null else page = p }
         var settings by remember { mutableStateOf(plans.load()) }
         val now by produceState(now()) {
             while (true) {
@@ -116,20 +119,20 @@ internal fun App(village: Village?, names: Names, data: GameData, plans: PlanSto
                 },
                 bottomBar = {
                     if (village != null && !side) NavigationBar {
-                        for (p in Page.entries) NavigationBarItem(page == p, { page = p }, { Icon(painterResource(p.icon), null) }, label = { Text(p.label) })
+                        for (p in Page.entries) NavigationBarItem(page == p, { go(p) }, { Icon(painterResource(p.icon), null) }, label = { Text(p.label) })
                     }
                 },
             ) { padding ->
                 Row(Modifier.padding(padding).fillMaxSize()) {
                     if (side) NavigationRail {
-                        for (p in Page.entries) NavigationRailItem(page == p, { page = p }, { Icon(painterResource(p.icon), null) }, label = { Text(p.label) })
+                        for (p in Page.entries) NavigationRailItem(page == p, { go(p) }, { Icon(painterResource(p.icon), null) }, label = { Text(p.label) })
                     }
                     if (village == null) Welcome(onImport)
                     else when (page) {
                         Page.HOME -> Running(village, jobs, names, now, opening, resumes)
                         Page.PLAN -> PlanTab(village, jobs, names, data, settings, now, uses) { settings = it; plans.save(it); Widget.update(context) }
                         Page.WAR -> OnlineTab(now, onLevels)
-                        Page.VILLAGE -> Levels(village, names, data)
+                        Page.VILLAGE -> Levels(village, names, data, group) { group = it }
                     }
                 }
             }

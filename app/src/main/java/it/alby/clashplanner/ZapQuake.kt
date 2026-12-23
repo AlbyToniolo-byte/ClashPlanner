@@ -4,8 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** [until] è l'ultimo municipio in cui la difesa esiste. [charges] sono i punti vita aggiunti da ogni supercarica, solo all'ultimo livello. */
-class Defense(val levels: List<Pair<Int, Int>>, private val until: Int, private val chargeTownHall: Int, private val charges: List<Int>) {
+/** [until] è l'ultimo municipio in cui la difesa esiste. [lightningProof] se il Fulmine non le toglie nulla. [charges] sono i punti vita aggiunti da ogni supercarica, solo all'ultimo livello. */
+class Defense(val levels: List<Pair<Int, Int>>, private val until: Int, private val chargeTownHall: Int, private val charges: List<Int>, val lightningProof: Boolean = false) {
     /** Livello massimo a quel municipio; null se la difesa non c'è. */
     fun maxLevel(townHall: Int) = levels.indexOfLast { it.second <= townHall }.takeIf { it >= 0 && townHall <= until }?.plus(1)
     fun maxCharge(level: Int, townHall: Int) = if (level == levels.size && townHall >= chargeTownHall) charges.size else 0
@@ -19,6 +19,7 @@ class Ability(val damage: List<Int>, private val airDefense: Int) {
 }
 
 const val AIR_DEFENSE = 1000012
+const val CLAN_CASTLE = 1000014
 
 class ZapData(json: String) {
     /** Danno di ogni livello del Fulmine e, in millesimi dei punti vita massimi, del Terremoto. */
@@ -50,7 +51,7 @@ class ZapData(json: String) {
             val charges = o.optJSONObject("charges")
             id.toInt() to Defense(
                 List(levels.length()) { levels.getJSONArray(it).run { getInt(0) to getInt(1) } }, o.optInt("until", Int.MAX_VALUE),
-                charges?.getInt("townHall") ?: 0, charges?.getJSONArray("extra")?.ints().orEmpty(),
+                charges?.getInt("townHall") ?: 0, charges?.getJSONArray("extra")?.ints().orEmpty(), o.optBoolean("lightningProof"),
             )
         }
         val needed = defenses.values.flatMap { d -> d.levels.map { it.second } }
@@ -95,4 +96,18 @@ fun combos(hitpoints: Int, lightning: Int, permille: Int, gear: Int = 0, lightni
         if (left <= 0 || permille <= 0 || quakes * earthquakeSpace >= (found.firstOrNull()?.space ?: (MAX_SPACE + 1))) break
     }
     return found.sortedWith(compareBy({ it.space }, { it.earthquakes }))
+}
+
+/** Dal sesto in poi un terremoto toglie meno del 3% dei punti vita: una combinazione che ne chiede tanti non serve a nessuno. */
+private const val MAX_QUAKES = 5
+
+/**
+ * Per ogni gruppo di equipaggiamenti in [gear] (identificatore e danno), i terremoti che bastano a finire un edificio immune al Fulmine.
+ * Si scarta un gruppo se ne basta una parte con gli stessi terremoti, o se ne servono più di [MAX_QUAKES].
+ */
+fun quakeCombos(hitpoints: Int, permille: Int, gear: Map<Int, Int>, earthquakeSpace: Int = 1): List<Pair<Set<Int>, Combo>> {
+    val groups = gear.keys.fold(listOf(emptySet<Int>())) { all, id -> all + all.map { it + id } }
+    val found = groups.mapNotNull { g -> combos(hitpoints, 0, permille, g.sumOf { gear.getValue(it) }, earthquakeSpace = earthquakeSpace).firstOrNull()?.takeIf { it.earthquakes <= MAX_QUAKES }?.let { g to it } }
+    return found.filter { (g, c) -> found.none { (other, o) -> other != g && g.containsAll(other) && o.earthquakes <= c.earthquakes } }
+        .sortedWith(compareBy({ it.second.earthquakes }, { it.first.size }))
 }

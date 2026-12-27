@@ -72,11 +72,32 @@ class BoardView {
     /** Miniatura dello scenario del gioco, solo nella vista 3D: dall'alto non coincide. */
     var scenery by mutableStateOf<ImageBitmap?>(null)
     var aligning by mutableStateOf(false)
+    /** Dove cade la zona edificabile nella miniatura dello scenario; con [fitting] si corregge con le dita. */
+    var fit by mutableStateOf(DEFAULT_FIT)
+    var fitting by mutableStateOf(false)
     /** Centro e larghezza dell'immagine, nelle unità della proiezione: così segue zoom e spostamento. */
     var pictureAt by mutableStateOf(Offset.Zero)
     var pictureWidth by mutableFloatStateOf(GRID * 2f)
 
     fun reset() { zoom = 1f; pan = Offset.Zero }
+
+    /** Angolo in alto a sinistra e dimensioni della miniatura nel piano della proiezione, dove il rombo edificabile è largo 2 GRID e alto 2 GRID·TILT. */
+    fun sceneryBox(image: ImageBitmap): Pair<Offset, Size> {
+        val width = 2 * GRID / fit.field
+        // La miniatura ha la sua inclinazione: si stira in verticale finché il suo rombo ha quella della griglia.
+        val height = width * image.height / image.width * TILT / fit.tilt
+        return Offset(-width * fit.x, -height * fit.y) to Size(width, height)
+    }
+
+    /** Sposta di [shift] e ingrandisce di [by] attorno a [focus] la miniatura, nelle unità del piano. */
+    fun moveScenery(shift: Offset, by: Float = 1f, focus: Offset = Offset.Zero) {
+        val image = scenery ?: return
+        val (corner, box) = sceneryBox(image)
+        val moved = focus + (corner - focus) * by + shift
+        val width = (box.width * by).coerceIn(GRID * 1.5f, GRID * 8f)
+        val height = box.height * width / box.width
+        fit = fit.copy(x = -moved.x / width, y = -moved.y / height, field = 2 * GRID / width)
+    }
 }
 
 /** Dalle caselle allo schermo e ritorno. */
@@ -127,7 +148,7 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
                 fun tap(o: Offset) {
                     val (x, y) = tile(o)
                     val inside = x in 0 until GRID && y in 0 until GRID
-                    if (view.aligning || editor.carry != null) return
+                    if (view.aligning || view.fitting || editor.carry != null) return
                     if (view.probe != Probe.NONE) { view.dummy = projection().tile(o); return }
                     val piece = pieceAt(o)
                     when (editor.tool) {
@@ -145,6 +166,7 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
                     val pan: Pair<(Offset, Offset) -> Unit, () -> Unit> = Pair({ _, d -> view.pan += d }, {})
                     val from = projection().tile(start)
                     if (view.aligning) return Pair({ _, d -> view.pictureAt += d / projection().unit }, {})
+                    if (view.fitting) return Pair({ _, d -> view.moveScenery(d / projection().unit) }, {})
                     if (editor.carry == null && view.probe != Probe.NONE) return if ((projection().at(view.dummy.x, view.dummy.y) - start).getDistance() < 32.dp.toPx())
                         Pair({ o, _ -> view.dummy = projection().tile(o) }, {}) else pan
                     if (editor.locked) return pan
@@ -210,6 +232,8 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
                                 val focus = projection().toPlane(middle)
                                 view.pictureWidth *= by
                                 view.pictureAt = focus + (view.pictureAt - focus) * by + moved / projection().unit
+                            } else if (view.fitting) {
+                                view.moveScenery(moved / projection().unit, by, projection().toPlane(middle))
                             } else {
                                 val zoom = (view.zoom * by).coerceIn(0.7f, MAX_ZOOM)
                                 val focus = middle - Offset(size.width / 2f, size.height / 2f)
@@ -231,11 +255,10 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
         val p = Projection(view.iso, size, view.zoom, view.pan)
         drawRect(around?.takeIf { view.iso } ?: scheme.surfaceContainerLowest)
         view.scenery?.takeIf { view.iso }?.let { image ->
-            // La zona edificabile della miniatura cade sulla griglia: larga 2 GRID unità della proiezione e centrata.
-            val width = 2 * GRID / SCENERY_FIELD * p.unit
-            val height = width * image.height / image.width
-            val corner = p.fromPlane(Offset.Zero) - Offset(width * SCENERY_X, height * SCENERY_Y)
-            drawImage(image, dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(width.roundToInt(), height.roundToInt()), filterQuality = FilterQuality.Medium)
+            // La zona edificabile della miniatura cade sulla griglia, secondo l'allineamento dello scenario.
+            val (at, box) = view.sceneryBox(image)
+            val corner = p.fromPlane(at)
+            drawImage(image, dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize((box.width * p.unit).roundToInt(), (box.height * p.unit).roundToInt()), filterQuality = FilterQuality.Medium)
         }
         view.picture?.let { image ->
             val width = view.pictureWidth * p.unit
@@ -245,7 +268,7 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
         }
         // Sopra uno screenshot la griglia normale sparisce: per allinearlo servono righe e bordo ben visibili.
         when {
-            view.picture != null -> grid(p, Color.White, 0.45f, Color(0xFFFFE000))
+            view.picture != null || view.fitting -> grid(p, Color.White, 0.45f, Color(0xFFFFE000))
             view.scenery != null && view.iso -> grid(p, Color.White, 0.16f, Color.White.copy(alpha = 0.55f))
             else -> grid(p, scheme.outline)
         }
@@ -259,7 +282,7 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
             val hidden = data.hidden(piece.id)
             if (view.look == Filter.SCOUT && hidden) continue
             val outline = piece.id != WALL && (view.look == Filter.WALLS || view.look == Filter.TRAPS && !hidden)
-            val dim = view.found != null && piece.id != view.found || view.picture != null && view.aligning
+            val dim = view.found != null && piece.id != view.found || view.picture != null && view.aligning || view.fitting
             building(p, data, piece, pictures[piece.id], flag, outline, if (dim) 0.25f else 1f, scheme)
             if (probing && target != null && data.distance(piece, view.dummy.x, view.dummy.y) <= target.range) drawPath(tile(p, piece.x, piece.y, data[piece.id].size), Color(0xFF3FBF5A), style = Stroke(2.dp.toPx()))
         }

@@ -237,4 +237,11 @@ class BaseTest {
         assertEquals("Epic jungle", sceneryLabel("epic_jungle_scenery"))
         assertEquals("Clash games stadium", sceneryLabel("clash_games_stadium"))
     }
+
+    @Test fun `l'allineamento di uno scenario si salva e si rilegge uguale`() {
+        val fit = Fit(0.5f, 0.49f, 0.78f, 0.74f)
+        assertEquals(fit, fitOf(fit.toString()))
+        assertEquals(null, fitOf("0.5,0.4"))
+        assertEquals(null, fitOf(null))
+    }
 }

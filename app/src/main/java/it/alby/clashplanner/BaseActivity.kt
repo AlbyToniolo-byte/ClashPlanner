@@ -136,7 +136,9 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
     // Subito e fuori dal thread principale: anche se il processo muore senza onStop la modifica è già scritta.
     LaunchedEffect(bases.all) { withContext(Dispatchers.IO) { bases.flush() } }
     LaunchedEffect(scenery) {
+        view.fitting = false
         val name = scenery ?: return@LaunchedEffect run { view.scenery = null }
+        view.fit = sceneries.fit(name)
         view.scenery = sceneries.load(name)?.asImageBitmap() ?: null.also { say("Scenario non scaricato: la prima volta serve la connessione") }
     }
     val pictures by produceState(emptyMap<Int, ImageBitmap>(), layout.townHall) {
@@ -154,6 +156,9 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
         runCatching { picture(context, uri) }.onSuccess { view.picture = it; view.aligning = true; view.iso = true; view.pictureAt = Offset.Zero; view.pictureWidth = GRID * 2f }
             .onFailure { say("Immagine non leggibile") }
     }
+    // L'allineamento si salva quando si finisce, non a ogni movimento delle dita.
+    val endFit: () -> Unit = { view.fitting = false; scenery?.let { sceneries.saveFit(it, view.fit) } }
+    BackHandler(view.fitting) { endFit() }
     // Indietro posa prima ciò che si ha in mano, poi toglie la selezione, poi chiude.
     BackHandler(editor.carry != null || editor.selected.isNotEmpty()) { if (editor.carry != null) editor.cancel() else editor.select(emptyList()) }
 
@@ -185,7 +190,7 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
         }
         val controls = @Composable {
             Hint(editor, view, legs)
-            Analysis(editor, view, names)
+            if (view.fitting) Fitting(view, { scenery?.let { view.fit = sceneries.measured(it) }; Unit }, endFit) else Analysis(editor, view, names)
             Tools(editor, clipboard, onPaste)
             Shelves(shelf, shelves, editor) { shelf = it }
         }
@@ -244,7 +249,9 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
             val read = data.readCode(text)
             if (read == null) say("Qui non c'è un codice base valido") else bases.add("Ricevuta", read)
         }
-        Sheet.VIEWS -> Views(editor, view, scenery, names, close, onFind = { sheet = Sheet.FIND }, onScenery = { sheet = Sheet.SCENERY }) {
+        Sheet.VIEWS -> Views(editor, view, scenery, names, close, onFind = { sheet = Sheet.FIND }, onScenery = { sheet = Sheet.SCENERY }, onFit = { on ->
+            if (on) { view.aligning = false; view.iso = true; view.fitting = true; close() } else endFit()
+        }) {
             if (view.picture == null) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else { view.picture = null; view.aligning = false }
         }
         Sheet.SCENERY -> SceneryPicker(sceneries, scenery, close) { scenery = it; sceneries.chosen = it; view.iso = true; close() }
@@ -304,6 +311,7 @@ private fun Hint(editor: Editor, view: BoardView, legs: List<Leg>) {
     val chosen = editor.selected.size
     val text = when {
         view.aligning -> "Con uno o due dita porta il bordo giallo sul limite della zona edificabile"
+        view.fitting -> "Con uno o due dita porta lo scenario sotto il bordo giallo: dentro devono restare tutte le caselle edificabili"
         editor.carry != null -> if (editor.carryFits) "Trascina, poi Posa" else "Qui non c'è posto: trascina altrove"
         view.probe == Probe.PATH -> if (legs.isEmpty()) "Sposta il punto di partenza su una casella libera" else "${legs.size} edifici, ${legs.sumOf { it.walls.size }} muri aperti. Percorso indicativo" + if (legs.size > SHOWN_LEGS) ", si vedono i primi $SHOWN_LEGS" else ""
         view.probe == Probe.REACH && reach != null -> {
@@ -357,6 +365,15 @@ private fun Actions(editor: Editor, clipboard: List<Piece>, onCopy: (List<Piece>
 }
 
 /** Le scelte dell'analisi accesa, con il modo di spegnerla. */
+/** Inclinazione dello scenario e uscita dall'allineamento: spostamento e grandezza si cambiano con le dita sulla griglia. */
+@Composable
+private fun Fitting(view: BoardView, onReset: () -> Unit, onDone: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Text("Inclinazione", style = MaterialTheme.typography.labelLarge)
+    Slider(view.fit.tilt, { view.fit = view.fit.copy(tilt = it) }, Modifier.weight(1f).padding(horizontal = 8.dp), valueRange = 0.6f..0.9f)
+    TextButton(onReset) { Text("Ripristina") }
+    FilledTonalButton(onDone) { Text("Fatto") }
+}
+
 @Composable
 private fun Analysis(editor: Editor, view: BoardView, names: Names) {
     if (!view.heat && view.probe == Probe.NONE) return
@@ -384,7 +401,7 @@ private fun Shelves(shelf: Shelf, shelves: Map<Shelf, List<Int>>, editor: Editor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Views(editor: Editor, view: BoardView, scenery: String?, names: Names, onClose: () -> Unit, onFind: () -> Unit, onScenery: () -> Unit, onPicture: () -> Unit) =
+private fun Views(editor: Editor, view: BoardView, scenery: String?, names: Names, onClose: () -> Unit, onFind: () -> Unit, onScenery: () -> Unit, onFit: (Boolean) -> Unit, onPicture: () -> Unit) =
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         @Composable
         fun toggle(label: String, on: Boolean, set: (Boolean) -> Unit) = FilterChip(on, { set(!on) }, { Text(label) })
@@ -410,6 +427,7 @@ private fun Views(editor: Editor, view: BoardView, scenery: String?, names: Name
             }
             section("Sfondo") {
                 AssistChip({ onScenery() }, { Text(scenery?.let { "Scenario: ${sceneryLabel(it)}" } ?: "Scegli lo scenario") }, leadingIcon = { Icon(painterResource(R.drawable.ic_scenery), null, Modifier.size(18.dp)) })
+                if (scenery != null && view.scenery != null) toggle("Allinea scenario", view.fitting, onFit)
                 AssistChip({ onPicture(); onClose() }, { Text(if (view.picture == null) "Ricalca uno screenshot" else "Togli lo screenshot") })
                 if (view.picture != null) toggle("Allinea screenshot", view.aligning) { view.aligning = it }
             }

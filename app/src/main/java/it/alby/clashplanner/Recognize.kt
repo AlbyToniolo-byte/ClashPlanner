@@ -13,8 +13,8 @@ import kotlin.math.sqrt
 /** Immagine ARGB senza classi Android: così il riconoscimento si prova anche sul PC. */
 class Raster(val width: Int, val height: Int, val argb: IntArray)
 
-/** Figura di un edificio. [townHall] è il primo municipio che consente quel livello. [image] la legge al momento: tenerle tutte aperte occuperebbe oltre 100 MB. */
-class Sprite(val id: Int, val level: Int, val townHall: Int, val image: () -> Raster?)
+/** Figura di un edificio. [townHall] è il primo municipio che consente quel livello. [anchor] serve solo agli aspetti in più, vedi [POSES]. [image] la legge al momento: tenerle tutte aperte occuperebbe oltre 100 MB. */
+class Sprite(val id: Int, val level: Int, val townHall: Int, val anchor: Pair<Float, Float>? = null, val image: () -> Raster?)
 
 /** Base letta da uno screenshot. [doubtful] sono i pezzi da ricontrollare; [tile] è la larghezza di una casella e [x], [y] il vertice in alto della griglia, in pixel dello screenshot. */
 class Reading(val layout: Layout, val doubtful: Set<Piece>, val tile: Float, val x: Float, val y: Float)
@@ -45,6 +45,9 @@ internal val ANCHORS = mapOf(
 )
 private val ANCHOR = 0.12f to -0.8f
 
+/** Aspetti che gli edifici hanno nel villaggio e non nella loro figura, con l'ancora: l'Assembladifese con la difesa di stagione e la Torre del rancore a riposo, chiusa o socchiusa. Sono in assets/poses. */
+internal val POSES = mapOf("1000097-1" to (0.21f to 0.02f), "1000097-2" to (0.27f to -2.21f), "1000086-1" to (0.11f to -1.64f), "1000086-2" to (0.27f to -1.35f))
+
 /** Edifici presenti in ogni villaggio e ben riconoscibili: bastano loro per trovare la griglia. */
 private val LANDMARKS = setOf(1000002, 1000003, 1000004, 1000005, 1000012)
 
@@ -53,6 +56,10 @@ private val UNEVEN = setOf(TOWN_HALL, 1000015)
 
 /** Edifici che nel gioco guardano a sinistra o a destra, mentre la figura ne mostra una sola. */
 private val TURNING = setOf(1000008, 1000013, 1000021, 1000023, 1000067, 1000085)
+
+/** Difese che nel villaggio puntano in qualsiasi direzione: il disegno non coincide con la figura, i colori sì. Cannoni e Sputafuoco non ci sono: i loro grigi somigliano a qualunque pavimento scuro. */
+private val SPINNING = setOf(1000013, 1000021, 1000067, 1000079, 1000085, 1000086, 1000108)
+private const val TINT = 0.605f // sulle schermate provate, sotto questo valore cominciano gli errori
 private const val ELIXIR = 1000003
 private const val GOLD = 1000005
 
@@ -127,6 +134,44 @@ private fun Pixels.match(t: Template, x: Int, y: Int): Float {
     val power = square - (sr * sr + sg * sg + sb * sb) / n
     val dr = sr / n - t.mean[0]; val dg = sg / n - t.mean[1]; val db = sb / n - t.mean[2]
     return dot / sqrt(maxOf(power, FLOOR * t.power) * t.power) - 0.6f * sqrt(dr * dr + dg * dg + db * db)
+}
+
+/**
+ * Colori di una figura, divisa in quattro fasce dall'alto in basso: una difesa che gira resta dello stesso colore alla stessa altezza.
+ * Contano solo i punti coperti anche dalla figura specchiata, perché il contorno cambia con la direzione.
+ */
+private class Tint(t: Template) {
+    val width = t.width
+    val height = t.height
+    private val solid = BooleanArray(width * height).also { for (i in t.x.indices) it[t.y[i] * width + t.x[i]] = true }
+    private val bands = t.x.indices.groupBy { t.y[it] * 4 / height }.values.mapNotNull { all ->
+        val both = all.filter { solid[t.y[it] * width + width - 1 - t.x[it]] }
+        if (both.size < 9) return@mapNotNull null
+        val colors = histogram(all.size) { i, c -> all[i].let { (if (c == 0) t.r else if (c == 1) t.g else t.b)[it] + t.mean[c] } }
+        Triple(IntArray(both.size) { t.x[both[it]] }, IntArray(both.size) { t.y[both[it]] }, colors)
+    }
+
+    fun match(p: Pixels, x: Int, y: Int): Float {
+        if (x < 0 || y < 0 || x + width > p.width || y + height > p.height || bands.isEmpty()) return -1f
+        return bands.sumFloat { (xs, ys, colors) ->
+            val here = histogram(xs.size) { i, c -> (if (c == 0) p.r else if (c == 1) p.g else p.b)[(y + ys[i]) * p.width + x + xs[i]] }
+            var s = 0f
+            for (i in here.indices) s += minOf(here[i], colors[i])
+            s
+        } / bands.size
+    }
+
+    /** Colori in 512 classi. Ogni punto si divide tra le classi vicine, così una luce appena diversa non cambia tutto. */
+    private inline fun histogram(n: Int, color: (Int, Int) -> Float): FloatArray {
+        val out = FloatArray(512)
+        for (i in 0 until n) {
+            val r = (color(i, 0) * 8 - 0.5f).coerceIn(0f, 6.999f); val g = (color(i, 1) * 8 - 0.5f).coerceIn(0f, 6.999f); val b = (color(i, 2) * 8 - 0.5f).coerceIn(0f, 6.999f)
+            val at = r.toInt() * 64 + g.toInt() * 8 + b.toInt()
+            val fr = r - r.toInt(); val fg = g - g.toInt(); val fb = b - b.toInt()
+            for (k in 0..7) out[at + (k shr 2) * 64 + (k shr 1 and 1) * 8 + (k and 1)] += (if (k and 4 != 0) fr else 1 - fr) * (if (k and 2 != 0) fg else 1 - fg) * (if (k and 1 != 0) fb else 1 - fb) / n
+        }
+        return out
+    }
 }
 
 /** Ridisegna [image] in modo che [tile] pixel diventino [unit] e che il punto ([x0], [y0]) cada nell'angolo, con la media dei pixel coperti. */
@@ -326,7 +371,7 @@ fun BaseData.recognize(image: Raster, sprites: List<Sprite>, log: (String) -> Un
         val a = shapes[i].quick; val b = shapes[i].half; val c = shapes[i].full
         if (s.id == WALL) return@parallel
         val n = size(s.id)
-        val (dx, ay) = ANCHORS[s.id] ?: ANCHOR
+        val (dx, ay) = s.anchor ?: ANCHORS[s.id] ?: ANCHOR
         val ax = dx * shapes[i].side
         val slack = if (s.id in ANCHORS && s.id !in UNEVEN) 2 else 4
         // Il municipio c'è sempre ma spesso sta sotto insegne e decorazioni: di lui si tiene anche una somiglianza debole.
@@ -372,15 +417,15 @@ fun BaseData.recognize(image: Raster, sprites: List<Sprite>, log: (String) -> Un
     val fence = BooleanArray(SPAN * SPAN)
     val count = HashMap<Int, Int>()
     val kept = ArrayList<Hit>()
-    /** Assegna i pezzi dal più somigliante, senza sovrapporli e senza superare quelli che il municipio consente. */
-    fun assign(xs: IntRange, ys: IntRange, least: (Hit) -> Float) {
-        for (h in all) {
+    /** Assegna i pezzi dal più somigliante, senza sovrapporli e senza superare quelli che il municipio consente, tolti quelli usati nelle fusioni. */
+    fun assign(xs: IntRange, ys: IntRange, from: List<Hit> = all, sure: Float = 2f, least: (Hit) -> Float) {
+        for (h in from) {
             val b = this[h.sprite.id]
-            if (h.score < least(h) || h.x !in xs || h.y !in ys || h.x + b.size - 1 !in xs || h.y + b.size - 1 !in ys || (count[h.sprite.id] ?: 0) >= b.counts[level - 1]) continue
+            if (h.score < least(h) || h.x !in xs || h.y !in ys || h.x + b.size - 1 !in xs || h.y + b.size - 1 !in ys || !canAdd(level, count, h.sprite.id)) continue
             val cells = List(b.size * b.size) { (h.y + it / b.size) * SPAN + h.x + it % b.size }
             val crossed = cells.count { fence[it] }
-            // Un muro attraversa un edificio solo se uno dei due è sbagliato: una linea è un muro vero, un blocco pieno è l'edificio.
-            if (cells.any { taken[it] } || crossed > 0 && crossed * 2 <= cells.size) continue
+            // Un muro attraversa un edificio solo se uno dei due è sbagliato: una linea è un muro vero, un blocco pieno è l'edificio. Oltre sure vince comunque l'edificio.
+            if (cells.any { taken[it] } || crossed > 0 && crossed * 2 <= cells.size && h.score < sure) continue
             for (c in cells) { taken[c] = true; fence[c] = false }
             count.merge(h.sprite.id, 1, Int::plus)
             kept += h
@@ -391,7 +436,7 @@ fun BaseData.recognize(image: Raster, sprites: List<Sprite>, log: (String) -> Un
         when { old(h) -> 0.72f; b.group == "trap" -> if (b.size == 1) 0.75f else SURE; else -> 0.5f }
     }
     // Prima dovunque, per capire dove finisce la griglia; poi solo lì dentro.
-    assign(0 until SPAN, 0 until SPAN, strict)
+    assign(0 until SPAN, 0 until SPAN, least = strict)
     val loose = kept.filter { it.score > SURE && this[it.sprite.id].group != "trap" }
     if (loose.isEmpty()) return null
     val ground = Ground(large, left, top, taken)
@@ -405,10 +450,23 @@ fun BaseData.recognize(image: Raster, sprites: List<Sprite>, log: (String) -> Un
     taken.fill(false)
     count.clear()
     kept.clear()
-    assign(xs, ys, strict)
+    assign(xs, ys, least = strict)
     assign(xs, ys) { if (it.sprite.id == TOWN_HALL) 0f else 2f }
     for (w in ground.walls(gx, gy)) fence[w] = true
-    // Difese girate altrove o coperte: si accettano deboli, ma solo dove è rimasto posto e se il municipio ne ha ancora. Risultano incerte.
+    // Difese girate: qui basta il colore. Si cercano solo quelle che mancano, dove è rimasto posto.
+    val turned = sprites.filter { it.id in SPINNING && it.anchor == null && it.townHall <= level && it.townHall >= (newest[it.id] ?: 0) - 5 && canAdd(level, count, it.id) }
+    val tinted = arrayOfNulls<List<Hit>>(turned.size)
+    parallel(turned.size) { i ->
+        val s = turned[i]
+        val n = size(s.id)
+        val tint = Tint(template(s.image() ?: return@parallel, FULL, 1) ?: return@parallel)
+        tinted[i] = (0..GRID - n).flatMap { y -> (0..GRID - n).map { x -> x + gx to y + gy } }.filter { (x, y) -> (0 until n * n).none { taken[(y + it / n) * SPAN + x + it % n] } }.mapNotNull { (x, y) ->
+            val score = tint.match(large, ((left + (x - y) / 2f) * FULL - tint.width / 2f).roundToInt(), ((top + (x + y + 2 * n - 1) / 2f) * FULL * 0.75f - tint.height).roundToInt())
+            if (score > TINT) Hit(score, s, x, y) else null
+        }
+    }
+    assign(xs, ys, tinted.flatMap { it.orEmpty() }.sortedByDescending { it.score }, TINT + 0.045f) { TINT }
+    // Difese coperte: si accettano deboli, ma solo dove è rimasto posto e se il municipio ne ha ancora. Risultano incerte.
     assign(xs, ys) { if (old(it) || this[it.sprite.id].group == "trap") 2f else WEAK }
     val pieces = kept.map { Piece(it.sprite.id, it.x - gx, it.y - gy) to it.score }
     for ((p, score) in pieces) log("${(score * 100).roundToInt()} ${p.id} ${p.x} ${p.y}")

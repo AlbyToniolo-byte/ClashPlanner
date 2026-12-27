@@ -68,7 +68,7 @@ class BaseData(json: String) {
     fun total(layout: Layout, id: Int) = total(layout.townHall, layout.pieces.groupingBy { it.id }.eachCount(), id)
     private fun total(townHall: Int, placed: Map<Int, Int>, id: Int) = this[id].counts[townHall - 1] - pieces.entries.sumOf { (m, b) -> (b.uses[id] ?: 0) * (placed[m] ?: 0) }
 
-    private fun canAdd(townHall: Int, placed: Map<Int, Int>, id: Int) =
+    internal fun canAdd(townHall: Int, placed: Map<Int, Int>, id: Int) =
         total(townHall, placed, id) > (placed[id] ?: 0) && this[id].uses.all { (part, n) -> total(townHall, placed, part) - (placed[part] ?: 0) >= n }
 
     fun canAdd(layout: Layout, id: Int) = canAdd(layout.townHall, layout.pieces.groupingBy { it.id }.eachCount(), id)

@@ -43,12 +43,15 @@ private fun Bitmap.raster() = Raster(width, height, IntArray(width * height).als
 
 /** Tutto si svolge sul telefono: l'immagine non viene inviata né conservata. */
 fun BaseData.recognize(context: Context, game: GameData, image: Bitmap, progress: (Float) -> Unit): Reading? {
-    val sprites = context.assets.list("icons").orEmpty().mapNotNull { name ->
+    val files = context.assets.list("icons").orEmpty().map { "icons/$it" } + POSES.keys.map { "poses/$it" }
+    val sprites = files.mapNotNull { path ->
+        val name = path.substringAfter('/')
         val id = name.substringBefore('-').toIntOrNull()?.takeIf { it in pieces } ?: return@mapNotNull null
         val level = name.substringAfter('-', "1").toIntOrNull() ?: return@mapNotNull null
         // Il livello 1 si ha con l'edificio: per la Capanna del costruttore i dati riportano invece il municipio in cui diventa una difesa.
-        val townHall = game[id]?.steps?.find { it.level == level && level > 1 }?.townHall ?: (this[id].counts.indexOfFirst { it > 0 } + 1)
-        Sprite(id, level, townHall) { runCatching { context.assets.open("icons/$name").use(BitmapFactory::decodeStream)?.raster() }.getOrNull() }
+        // Per gli edifici più nuovi manca proprio: vale il municipio in cui compaiono.
+        val townHall = maxOf(game[id]?.steps?.find { it.level == level && level > 1 }?.townHall ?: 0, this[id].counts.indexOfFirst { it > 0 } + 1)
+        Sprite(id, level, townHall, if (path.startsWith("poses/")) POSES[name] else null) { runCatching { context.assets.open(path).use(BitmapFactory::decodeStream)?.raster() }.getOrNull() }
     }
     return recognize(image.raster(), sprites, progress = progress)
 }

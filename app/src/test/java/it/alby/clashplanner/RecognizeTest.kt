@@ -93,6 +93,22 @@ class RecognizeTest {
         assertTrue(read.layout.pieces.containsAll(pieces.filter { it.id != TOWN_HALL }))
     }
 
+    /** Una difesa girata ha un altro disegno ma gli stessi colori alla stessa altezza. */
+    @Test fun findsADefenceTurnedTheOtherWay() {
+        val mortar = Piece(1000013, 37, 27)
+        val image = sprites.first { it.id == mortar.id }.image()!!
+        val cell = image.width / 8
+        val turned = Raster(image.width, image.height, IntArray(image.argb.size) {
+            val x = it % image.width
+            val y = it / image.width
+            image.argb[y * image.width + minOf((x / cell * 3 + y / cell * 5 + 1) % 8 * cell + x % cell, image.width - 1)]
+        })
+        val read = data.recognize(shot(24f, 640f, 90f, 1500, 1200, mapOf(mortar to Sprite(mortar.id, 12, 12) { turned })), sprites)!!
+        assertEquals((pieces + mortar).toSet(), read.layout.pieces.filter { it.id != WALL }.toSet())
+    }
+
+    @Test fun everyPoseHasItsPicture() = assertEquals(POSES.keys, File("src/main/assets/poses").list()!!.toSet())
+
     @Test fun rejectsAnImageWithoutAVillage() {
         val random = Random(3)
         assertNull(data.recognize(Raster(900, 700, IntArray(900 * 700) { rgb(random.nextInt(256), random.nextInt(256), random.nextInt(256)) }), sprites))

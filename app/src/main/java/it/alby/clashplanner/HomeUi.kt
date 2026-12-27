@@ -60,7 +60,7 @@ private fun Hero(village: Village, names: Names, now: Long) {
     val total = maxOf(village.builders(), busy)
     val next = active.firstOrNull()
     val soft = Color.White.copy(alpha = 0.75f)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Ink).padding(24.dp)) {
+    Column(Modifier.hero().padding(24.dp)) {
         Text(if (next == null) "Nessun miglioramento in corso" else "Prossimo a finire", color = soft, style = MaterialTheme.typography.bodyMedium)
         if (next != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

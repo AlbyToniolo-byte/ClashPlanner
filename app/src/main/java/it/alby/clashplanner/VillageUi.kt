@@ -1,5 +1,13 @@
 package it.alby.clashplanner
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.CircleShape
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
@@ -175,11 +183,16 @@ private fun Group(group: String, village: Village, names: Names, data: GameData)
     }
 }
 
+/** Barra d'oro con un riflesso in alto, come quelle dell'esperienza nel gioco. */
 @Composable
-fun Bar(progress: Float) = LinearProgressIndicator(
-    { progress }, Modifier.fillMaxWidth().height(6.dp), color = MaterialTheme.colorScheme.primary,
-    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest, gapSize = 0.dp, drawStopIndicator = {},
-)
+fun Bar(progress: Float) = Box(
+    Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f) },
+) {
+    if (progress > 0f) Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFFFFD866), Color(0xFFE39A16))))) {
+        Box(Modifier.fillMaxWidth().height(3.dp).padding(horizontal = 4.dp).offset(y = 1.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.45f)))
+    }
+}
 
 @Composable
 fun <T> Choice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) =

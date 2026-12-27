@@ -11,10 +11,10 @@
     <string name="widget_moves_description">Cosa avviare, quando e quanto costa</string>
     <string name="widget_battle">Battaglie</string>
     <string name="widget_battle_description">Punteggio della guerra, attacchi da fare e classificata</string>
-    <color name="widget_bg">#F5F5F5</color>
-    <color name="widget_text">#1C1C1C</color>
-    <color name="widget_accent">#7A5600</color>
-    <color name="widget_soft">#5C5C5C</color>
+    <color name="widget_bg">#F7EEDF</color>
+    <color name="widget_text">#2A2116</color>
+    <color name="widget_accent">#8F5400</color>
+    <color name="widget_soft">#6B5D49</color>
     <!-- Stessi colori di Slot.tint(): un widget non può leggere il tema di Compose. -->
     <color name="widget_builder">#9A5B00</color>
     <color name="widget_lab">#2C5FA8</color>
@@ -25,7 +25,7 @@
     <color name="dynamic_text">@android:color/system_neutral1_900</color>
     <color name="dynamic_soft">@android:color/system_neutral2_700</color>
     <color name="dynamic_accent">@android:color/system_accent1_600</color>
-    <color name="app_bg">#F5F5F5</color>
+    <color name="app_bg">#F2E8D7</color>
     <style name="App" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowBackground">@color/app_bg</item>
         <item name="android:windowSplashScreenBackground">@color/app_bg</item>

@@ -57,7 +57,7 @@ Si apre da **Villaggio**, a schermo intero. Disegna una base del villaggio princ
 - **Guardare**: dal pulsante delle viste, 3D o dall'alto, guide di simmetria, solo muri, solo trappole, vista di chi attacca, ricerca di un edificio, blocco della base. Come sfondo puoi scegliere uno degli scenari del gioco: la miniatura si scarica la prima volta che la apri.
 - **Analizzare**: raggi delle difese, mappa del danno contro terra o aria, portata di truppe e incantesimi, percorso indicativo di una truppa.
 - **Conservare**: più basi con salvataggio automatico, versioni da ripristinare, note e schizzi. «Invia la base» crea un testo che un altro utente dell'app può incollare.
-- **Ricalcare**: metti uno screenshot sotto la griglia e allinealo con due dita. Gli edifici non vengono riconosciuti da soli.
+- **Ricalcare**: metti uno screenshot sotto la griglia e allinealo con due dita, quando la lettura automatica non riesce.
 
 La base non si può copiare nel gioco: solo Clash of Clans crea quei link. Il percorso considera una truppa sola e la strada in più che accetta per evitare un muro è una stima. La mappa del danno somma tutte le difese a portata e non conta eroi, castello del clan, Torre degli incantesimi e Torre degli spuntoni.
 

@@ -291,8 +291,15 @@ class OnlineStore(context: Context) {
         prefs.edit().putString("levels", JSONObject().put("tag", tag).put("items", items).toString()).apply()
     }
 
+    /** Posizioni della settimana viste finora; vuota se riguarda un altro giocatore o un'altra settimana. */
+    fun trail(tag: String, season: Long): List<Trace> = runCatching {
+        trailOf(JSONObject(prefs.getString("trail", null) ?: return emptyList())).takeIf { it.tag == tag && it.season == season }?.items
+    }.getOrNull().orEmpty()
+
     fun save(tag: String, s: OnlineState) {
         saveLevels(tag, s)
+        val trail = runCatching { prefs.getString("trail", null)?.let { trailOf(JSONObject(it)) } }.getOrNull()
+        trail.add(tag, s.ranked, s.fetchedAt)?.let { prefs.edit().putString("trail", it.toJson().toString()).apply() }
         val json = JSONObject().put("ranked", s.ranked.toJson()).put("war", s.war?.toJson()).put("private", s.warPrivate).put("at", s.fetchedAt)
         prefs.edit().putString("state", json.toString()).putString("error", "").apply()
     }

@@ -52,8 +52,8 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 
 Si apre da **Villaggio**, a schermo intero. Disegna una base del villaggio principale, dal municipio 2 al 19, con i pezzi che quel municipio può avere.
 
-- **Costruire**: tocca un pezzo in basso e poi la griglia. I muri si tirano con il dito. Sposta, selezione multipla, copia e incolla anche tra basi diverse, rotazione, specchio, recinto di muri attorno a un gruppo, annulla e ripeti.
-- **Guardare**: vista 3D o dall'alto, guide di simmetria, solo muri, solo trappole, vista di chi attacca, ricerca di un edificio, blocco della base.
+- **Costruire**: scegli un pezzo nelle schede in basso (Difese, Trappole, Risorse, Edifici) e tocca la griglia. I muri si tirano con il dito. Sotto la griglia ci sono gli strumenti, a destra i comandi per i pezzi scelti: rotazione, mira di Volanò e Sputafuoco, specchio, copia, recinto di muri. Copia e incolla funziona anche tra basi diverse, con annulla e ripeti.
+- **Guardare**: dal pulsante delle viste, 3D o dall'alto, guide di simmetria, solo muri, solo trappole, vista di chi attacca, ricerca di un edificio, blocco della base. Come sfondo puoi scegliere uno degli scenari del gioco: la miniatura si scarica la prima volta che la apri.
 - **Analizzare**: raggi delle difese, mappa del danno contro terra o aria, portata di truppe e incantesimi, percorso indicativo di una truppa.
 - **Conservare**: più basi con salvataggio automatico, versioni da ripristinare, note e schizzi. «Invia la base» crea un testo che un altro utente dell'app può incollare.
 - **Ricalcare**: metti uno screenshot sotto la griglia e allinealo con due dita. Gli edifici non vengono riconosciuti da soli.

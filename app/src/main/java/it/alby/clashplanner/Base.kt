@@ -104,6 +104,14 @@ class BaseData(json: String) {
     }
 }
 
+/** Direzione in caselle verso cui guarda una difesa orientabile, come Volanò e Sputafuoco; null per le altre. */
+fun BaseData.facing(p: Piece): Pair<Float, Float>? {
+    val step = this[p.id].step
+    if (step == 0) return null
+    val angle = Math.toRadians(p.mode * step.toDouble())
+    return kotlin.math.cos(angle).toFloat() to kotlin.math.sin(angle).toFloat()
+}
+
 /** Nascosto a chi attacca: trappole e Tesla. */
 fun BaseData.hidden(id: Int) = this[id].group == "trap" || id == 1000019
 

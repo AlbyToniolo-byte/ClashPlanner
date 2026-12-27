@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -68,6 +69,8 @@ class BoardView {
     var dummy by mutableStateOf(Offset(-1.5f, GRID / 2f))
     var found by mutableStateOf<Int?>(null)
     var picture by mutableStateOf<Bitmap?>(null)
+    /** Miniatura dello scenario del gioco, solo nella vista 3D: dall'alto non coincide. */
+    var scenery by mutableStateOf<ImageBitmap?>(null)
     var aligning by mutableStateOf(false)
     /** Centro e larghezza dell'immagine, nelle unità della proiezione: così segue zoom e spostamento. */
     var pictureAt by mutableStateOf(Offset.Zero)
@@ -105,6 +108,8 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
     val heat = remember(layout, view.heat, view.air) { if (view.heat) data.heat(layout, view.air) else null }
     // Da dietro in avanti, così le figure davanti coprono quelle dietro. Non cambia con zoom e spostamento.
     val sorted = remember(layout) { layout.pieces.sortedBy { it.x + it.y + data[it.id].size } }
+    // Fuori dalla miniatura dello scenario resta il suo colore medio, non una striscia bianca.
+    val around = remember(view.scenery) { view.scenery?.let { Color(android.graphics.Bitmap.createScaledBitmap(it.asAndroidBitmap(), 1, 1, true).getPixel(0, 0)) } }
     var box by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     var sketch by remember { mutableStateOf<List<Int>?>(null) }
     val onNoteNow by rememberUpdatedState(onNote)
@@ -224,7 +229,14 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
             },
     ) {
         val p = Projection(view.iso, size, view.zoom, view.pan)
-        drawRect(scheme.surfaceContainerLowest)
+        drawRect(around?.takeIf { view.iso } ?: scheme.surfaceContainerLowest)
+        view.scenery?.takeIf { view.iso }?.let { image ->
+            // La zona edificabile della miniatura cade sulla griglia: larga 2 GRID unità della proiezione e centrata.
+            val width = 2 * GRID / SCENERY_FIELD * p.unit
+            val height = width * image.height / image.width
+            val corner = p.fromPlane(Offset.Zero) - Offset(width * SCENERY_X, height * SCENERY_Y)
+            drawImage(image, dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(width.roundToInt(), height.roundToInt()), filterQuality = FilterQuality.Medium)
+        }
         view.picture?.let { image ->
             val width = view.pictureWidth * p.unit
             val height = width * image.height / image.width
@@ -232,7 +244,11 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
             drawImage(image.asImageBitmap(), dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(width.roundToInt(), height.roundToInt()))
         }
         // Sopra uno screenshot la griglia normale sparisce: per allinearlo servono righe e bordo ben visibili.
-        if (view.picture != null) grid(p, Color.White, 0.45f, Color(0xFFFFE000)) else grid(p, scheme.outline)
+        when {
+            view.picture != null -> grid(p, Color.White, 0.45f, Color(0xFFFFE000))
+            view.scenery != null && view.iso -> grid(p, Color.White, 0.16f, Color.White.copy(alpha = 0.55f))
+            else -> grid(p, scheme.outline)
+        }
         heat?.let { heat ->
             val top = heat.max().coerceAtLeast(1)
             for (t in heat.indices) if (heat[t] > 0) drawPath(tile(p, t % GRID, t / GRID, 1), lerp(Color(0xFFF5C362), Color(0xFFD02020), heat[t].toFloat() / top).copy(alpha = 0.25f + 0.5f * heat[t] / top))
@@ -338,17 +354,32 @@ private fun DrawScope.building(p: Projection, data: BaseData, piece: Piece, imag
     if (outline || piece.id == WALL) return
     val half = b.size / 2f
     val center = p.at(piece.x + half, piece.y + half)
+    val facing = data.facing(piece)
+    if (facing != null) aim(p, piece.x + half, piece.y + half, half, facing, alpha)
     if (image != null) {
         val side = p.radii(half).width * 2.4f
         val scale = side / maxOf(image.width, image.height)
         val w = (image.width * scale).roundToInt()
         val h = (image.height * scale).roundToInt()
-        drawImage(image, dstOffset = IntOffset((center.x - w / 2f).roundToInt(), (center.y - h / 2f).roundToInt()), dstSize = IntSize(w, h), alpha = alpha)
+        // Il gioco ha una figura per direzione, qui ce n'è una sola: si specchia quando la difesa guarda dall'altra parte.
+        val flip = facing != null && (p.at(piece.x + half + facing.first, piece.y + half + facing.second).x < center.x - 0.01f)
+        scale(if (flip) -1f else 1f, 1f, center) {
+            drawImage(image, dstOffset = IntOffset((center.x - w / 2f).roundToInt(), (center.y - h / 2f).roundToInt()), dstSize = IntSize(w, h), alpha = alpha)
+        }
     } else {
         // Cresce con lo zoom come le figure, centrata sulla casella.
         val side = p.radii(half).width * 1.2f
         translate(center.x - side / 2, center.y - side / 2) { with(flag) { draw(Size(side, side), alpha, ColorFilter.tint(scheme.onSurface)) } }
     }
+}
+
+/** Freccia a terra davanti a una difesa orientabile: dice dove guarda anche senza raggi. */
+private fun DrawScope.aim(p: Projection, x: Float, y: Float, half: Float, dir: Pair<Float, Float>, alpha: Float) {
+    val (dx, dy) = dir
+    fun at(along: Float, across: Float) = x + dx * along - dy * across to y + dy * along + dx * across
+    val arrow = polygon(p, listOf(at(half + 0.9f, 0f), at(half + 0.05f, 0.55f), at(half + 0.05f, -0.55f)))
+    drawPath(arrow, Color.White.copy(alpha = 0.95f * alpha))
+    drawPath(arrow, Color(0xFF3A2A10).copy(alpha = alpha), style = Stroke(1.5f))
 }
 
 private fun DrawScope.circle(p: Projection, x: Float, y: Float, radius: Float, color: Color, fill: Float) {

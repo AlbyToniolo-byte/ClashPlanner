@@ -3,6 +3,7 @@ package it.alby.clashplanner
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import kotlin.math.abs
 import kotlin.random.Random
 
 class BaseTest {
@@ -213,5 +214,27 @@ class BaseTest {
         val start = System.nanoTime()
         assertEquals(targets, data.trace(l, Walker.KING, -2f, -2f).size)
         println("percorso con $targets edifici: ${(System.nanoTime() - start) / 1_000_000} ms")
+    }
+
+    @Test fun `ruotando e specchiando, la direzione disegnata segue la base`() {
+        // Volanò in 8 direzioni e Sputafuoco in 4: la freccia e la figura specchiata vengono da facing, la mira da turn.
+        for (id in listOf(sweeper, 1000089)) for (mode in 0 until data[id].modes) {
+            val p = Piece(id, 10, 10, mode)
+            val (dx, dy) = data.facing(p)!!
+            fun near(a: Pair<Float, Float>, b: Pair<Float, Float>) = abs(a.first - b.first) < 1e-4 && abs(a.second - b.second) < 1e-4
+            assertTrue("$id $mode a destra", near(data.facing(data.turn(listOf(p), Turn.RIGHT).single())!!, -dy to dx))
+            assertTrue("$id $mode specchiato", near(data.facing(data.turn(listOf(p), Turn.FLIP_X).single())!!, -dx to dy))
+            assertTrue("$id $mode capovolto", near(data.facing(data.turn(listOf(p), Turn.FLIP_Y).single())!!, dx to -dy))
+        }
+        assertNull(data.facing(Piece(cannon, 0, 0, 1)))
+    }
+
+    @Test fun `gli scenari hanno un commit fisso e nomi leggibili`() {
+        val o = org.json.JSONObject(File("src/main/assets/sceneries.json").readText())
+        assertTrue(o.getString("sha").matches(Regex("[0-9a-f]{40}")))
+        val names = o.getJSONArray("names").let { a -> List(a.length()) { a.getString(it) } }
+        assertTrue(names.size > 50 && "classic_scenery" in names)
+        assertEquals("Epic jungle", sceneryLabel("epic_jungle_scenery"))
+        assertEquals("Clash games stadium", sceneryLabel("clash_games_stadium"))
     }
 }

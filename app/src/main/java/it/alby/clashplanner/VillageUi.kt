@@ -106,7 +106,7 @@ private fun Hub(village: Village, data: GameData, onGroup: (String?) -> Unit) {
                     ), onGroup,
                 )
                 Header("Per difendere")
-                Tiles(listOf(Tile(EDITOR, "Disegna una base, controlla raggi e danni, inviala", WALL, 99))) { context.startActivity(Intent(context, BaseActivity::class.java)) }
+                Tiles(listOf(Tile(EDITOR, "Disegna una base, controlla raggi e danni, inviala", icon = R.drawable.ic_base_editor))) { context.startActivity(Intent(context, BaseActivity::class.java)) }
                 Header("Livelli")
                 Tiles(listOfNotNull(levels("Eroi", 28000000), levels("Esercito", 4000008), levels("Edifici", 1000009, 99), levels("Base del costruttore", 1000034, 99)), onGroup)
             }

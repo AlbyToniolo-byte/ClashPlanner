@@ -15,17 +15,27 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -33,8 +43,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
@@ -58,7 +66,8 @@ class BaseActivity : ComponentActivity() {
         bases = Bases(BaseStore(this, data), townHall.coerceIn(data.townHalls)) { runOnUiThread { Toast.makeText(this, "Base non salvata: $it", Toast.LENGTH_LONG).show() } }
         val names = Names(this)
         val game = GameData.load(this)
-        setContent { ClashTheme { Surface(Modifier.fillMaxSize()) { BaseScreen(bases, data, names, game, ::finish) } } }
+        val sceneries = Sceneries(this)
+        setContent { ClashTheme { Surface(Modifier.fillMaxSize()) { BaseScreen(bases, data, names, game, sceneries, ::finish) } } }
     }
 
     /** Col tema gestito qui Android non ricrea l'attività: le icone di stato vanno ricolorate a mano. */
@@ -97,10 +106,18 @@ class Bases(private val store: BaseStore, val townHall: Int, private val onError
     }
 }
 
-private enum class Sheet { NONE, BASES, VERSIONS, TOWN_HALL, FIND, NAME, PASTE }
+private enum class Sheet { NONE, BASES, VERSIONS, TOWN_HALL, FIND, NAME, PASTE, VIEWS, SCENERY }
+
+/** Schede della tavolozza: con poche figure per scheda si trova un edificio senza scorrere a lungo. Il muro sta con le difese, il municipio con gli altri edifici. */
+private enum class Shelf(val label: String, val groups: List<String>) {
+    DEFENSES("Difese", listOf("wall", "defense")), TRAPS("Trappole", listOf("trap")), RESOURCES("Risorse", listOf("resource")), OTHER("Edifici", listOf("other")),
+}
+
+/** Strumenti con icona e nome: Piazza non c'è perché si sceglie toccando un edificio nella tavolozza. */
+private val TOOLS = listOf(Tool.MOVE to R.drawable.ic_move, Tool.SELECT to R.drawable.ic_select, Tool.ERASE to R.drawable.ic_eraser, Tool.NOTE to R.drawable.ic_note, Tool.SKETCH to R.drawable.ic_sketch)
 
 @Composable
-fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClose: () -> Unit) {
+fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, sceneries: Sceneries, onClose: () -> Unit) {
     val context = LocalContext.current
     val open = bases.open
     var reload by remember { mutableIntStateOf(0) } // una versione ripristinata riapre l'editor sulla stessa base
@@ -109,6 +126,8 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
     var sheet by remember { mutableStateOf(Sheet.NONE) }
     var note by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var clipboard by remember { mutableStateOf(emptyList<Piece>()) }
+    var shelf by remember { mutableStateOf(Shelf.DEFENSES) }
+    var scenery by remember { mutableStateOf(sceneries.chosen) }
     val layout = editor.layout
     var toast by remember { mutableStateOf<Toast?>(null) }
     // Un avviso nuovo sostituisce il precedente: in coda resterebbero a schermo per minuti.
@@ -116,6 +135,10 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
 
     // Subito e fuori dal thread principale: anche se il processo muore senza onStop la modifica è già scritta.
     LaunchedEffect(bases.all) { withContext(Dispatchers.IO) { bases.flush() } }
+    LaunchedEffect(scenery) {
+        val name = scenery ?: return@LaunchedEffect run { view.scenery = null }
+        view.scenery = sceneries.load(name)?.asImageBitmap() ?: null.also { say("Scenario non scaricato: la prima volta serve la connessione") }
+    }
     val pictures by produceState(emptyMap<Int, ImageBitmap>(), layout.townHall) {
         value = withContext(Dispatchers.Default) {
             data.pieces.keys.mapNotNull { id -> Pictures.of(context, id, game.level(id, layout.townHall))?.let { id to it.asImageBitmap() } }.toMap()
@@ -142,23 +165,29 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
         "Versioni" to { sheet = Sheet.VERSIONS },
         "Invia la base" to { share(context, open.name, layout) },
         "Apri una base ricevuta" to { sheet = Sheet.PASTE },
-        (if (view.picture == null) "Ricalca uno screenshot" else "Togli lo screenshot") to {
-            if (view.picture == null) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else { view.picture = null; view.aligning = false }
-        },
         "Seleziona tutto" to { editor.use(Tool.SELECT); editor.select(layout.pieces) },
         "Ruota tutta la base" to { editor.select(emptyList()); editor.turn(Turn.RIGHT) },
         "Specchia tutta la base" to { editor.select(emptyList()); editor.turn(Turn.FLIP_X) },
         "Cancella gli schizzi" to { editor.edit(layout.copy(strokes = emptyList())) },
     )
+    val onPaste = { left: Int -> if (left > 0) say("${pieces(left)} in più del consentito: non incollati") }
+    val shelves = remember(layout) { Shelf.entries.associateWith { s -> palette(data, layout).filter { data[it].group in s.groups } } }
 
     BoxWithConstraints(Modifier.safeDrawingPadding()) {
-        val wide = maxWidth >= 600.dp
-        val board = @Composable { modifier: Modifier -> Board(editor, view, pictures, legs, modifier) { x, y -> note = x to y } }
+        // Comandi a destra solo in orizzontale: col telefono aperto, quasi quadrato, la griglia rende di più a tutta larghezza.
+        val wide = maxWidth >= 600.dp && maxWidth > maxHeight
+        // Gli strumenti sotto la griglia, i comandi per i pezzi scelti di lato, sopra la griglia, solo quando servono.
+        val stage = @Composable { modifier: Modifier ->
+            Box(modifier) {
+                Board(editor, view, pictures, legs, Modifier.fillMaxSize()) { x, y -> note = x to y }
+                Actions(editor, clipboard, { clipboard = it; say("Copiati ${pieces(it.size)}") }, onPaste, Modifier.align(Alignment.CenterEnd).padding(8.dp))
+            }
+        }
         val controls = @Composable {
             Hint(editor, view, legs)
-            Actions(editor, clipboard, { clipboard = it }) { left -> if (left > 0) say("${pieces(left)} in più del consentito: non incollati") }
-            Scrolling { for (t in Tool.entries) if (t != Tool.PLACE || editor.tool == t) FilterChip(editor.tool == t, { editor.use(t) }, { Text(if (t == Tool.PLACE) names[editor.placing] else t.label) }) }
-            Views(editor, view, names) { sheet = Sheet.FIND }
+            Analysis(editor, view, names)
+            Tools(editor, clipboard, onPaste)
+            Shelves(shelf, shelves, editor) { shelf = it }
         }
         Column {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -167,21 +196,24 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
                     Text(open.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Soft("Municipio ${layout.townHall}")
                 }
-                IconButton(editor::undo, enabled = editor.canUndo) { Text("↶", Modifier.semantics { contentDescription = "Annulla" }, style = MaterialTheme.typography.titleLarge) }
-                IconButton(editor::redo, enabled = editor.canRedo) { Text("↷", Modifier.semantics { contentDescription = "Ripeti" }, style = MaterialTheme.typography.titleLarge) }
+                IconButton(editor::undo, enabled = editor.canUndo) { Icon(painterResource(R.drawable.ic_undo), "Annulla") }
+                IconButton(editor::redo, enabled = editor.canRedo) { Icon(painterResource(R.drawable.ic_redo), "Ripeti") }
+                IconButton({ sheet = Sheet.VIEWS }) { Icon(painterResource(R.drawable.ic_layers), "Viste e analisi") }
                 Menu(commands)
             }
+            val items = shelves.getValue(shelf)
             if (wide) Row(Modifier.weight(1f)) {
-                board(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.width(320.dp).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+                stage(Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.width(336.dp).fillMaxHeight().padding(horizontal = 8.dp)) {
                     controls()
-                    FlowRow { for (id in palette(data, layout)) PaletteItem(id, editor, names, game) }
+                    LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.weight(1f)) { items(items, { it }) { PaletteItem(it, editor, names, game) } }
                 }
             } else {
-                board(Modifier.weight(1f).fillMaxWidth())
+                stage(Modifier.weight(1f).fillMaxWidth())
                 Column(Modifier.padding(horizontal = 8.dp)) {
                     controls()
-                    LazyRow { items(palette(data, layout), { it }) { PaletteItem(it, editor, names, game) } }
+                    // Due file che scorrono di lato: a telefono chiuso un'intera scheda sta in una o due schermate.
+                    LazyHorizontalGrid(GridCells.Fixed(2), Modifier.fillMaxWidth().height(176.dp)) { items(items, { it }) { PaletteItem(it, editor, names, game) } }
                 }
             }
         }
@@ -212,6 +244,10 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
             val read = data.readCode(text)
             if (read == null) say("Qui non c'è un codice base valido") else bases.add("Ricevuta", read)
         }
+        Sheet.VIEWS -> Views(editor, view, scenery, names, close, onFind = { sheet = Sheet.FIND }, onScenery = { sheet = Sheet.SCENERY }) {
+            if (view.picture == null) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else { view.picture = null; view.aligning = false }
+        }
+        Sheet.SCENERY -> SceneryPicker(sceneries, scenery, close) { scenery = it; sceneries.chosen = it; view.iso = true; close() }
     }
     note?.let { (x, y) -> TextDialog("Nota", layout.notes.find { it.x == x && it.y == y }?.text.orEmpty(), MAX_NOTE, { note = null }) { if (!editor.note(x, y, it)) say("Al massimo $MAX_NOTES note per base") } }
 }
@@ -238,13 +274,25 @@ private fun picture(context: Context, uri: Uri) = ImageDecoder.decodeBitmap(Imag
 }
 
 @Composable
-private fun Scrolling(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically, content)
-
-@Composable
 private fun Menu(commands: List<Pair<String, () -> Unit>>) = Box {
     var open by remember { mutableStateOf(false) }
-    TextButton({ open = true }) { Text("Menu") }
+    IconButton({ open = true }) { Icon(painterResource(R.drawable.ic_more), "Menu") }
     DropdownMenu(open, { open = false }) { for ((label, run) in commands) DropdownMenuItem({ Text(label) }, { open = false; run() }) }
+}
+
+/** Pulsante con icona e nome sotto: le sole icone non dicono abbastanza. */
+@Composable
+private fun Command(icon: Int, label: String, modifier: Modifier = Modifier, selected: Boolean = false, enabled: Boolean = true, turned: Boolean = false, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val color = when { !enabled -> scheme.onSurface.copy(alpha = 0.38f); selected -> scheme.onSecondaryContainer; else -> scheme.onSurfaceVariant }
+    Column(
+        modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(if (selected) scheme.secondaryContainer else Color.Transparent)
+            .selectable(selected, enabled, Role.Button, onClick = onClick).padding(horizontal = 2.dp, vertical = 6.dp),
+        Arrangement.Center, Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(22.dp).rotate(if (turned) 90f else 0f), color)
+        Text(label, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Una riga sola, sempre presente: la griglia non deve cambiare altezza mentre si lavora. */
@@ -253,9 +301,10 @@ private fun Hint(editor: Editor, view: BoardView, legs: List<Leg>) {
     val data = editor.data
     val layout = editor.layout
     val reach = view.reach
+    val chosen = editor.selected.size
     val text = when {
         view.aligning -> "Con uno o due dita porta il bordo giallo sul limite della zona edificabile"
-        editor.carry != null -> if (editor.carryFits) "Trascina o conferma" else "Qui non c'è posto: trascina altrove"
+        editor.carry != null -> if (editor.carryFits) "Trascina, poi Posa" else "Qui non c'è posto: trascina altrove"
         view.probe == Probe.PATH -> if (legs.isEmpty()) "Sposta il punto di partenza su una casella libera" else "${legs.size} edifici, ${legs.sumOf { it.walls.size }} muri aperti. Percorso indicativo" + if (legs.size > SHOWN_LEGS) ", si vedono i primi $SHOWN_LEGS" else ""
         view.probe == Probe.REACH && reach != null -> {
             val hit = layout.pieces.count { data[it.id].group !in listOf("wall", "trap") && data.distance(it, view.dummy.x, view.dummy.y) <= reach.range }
@@ -264,61 +313,134 @@ private fun Hint(editor: Editor, view: BoardView, legs: List<Leg>) {
         }
         editor.locked -> "Base bloccata: si guarda e basta"
         view.heat -> "Danno al secondo massimo: ${NUMBER.format(remember(layout, view.air) { data.heat(layout, view.air).max() })}. Senza eroi, castello e Torre degli incantesimi"
+        chosen > 0 -> "${pieces(chosen)} ${if (chosen == 1) "scelto" else "scelti"}: trascina o usa i comandi a destra"
         else -> editor.tool.hint
     }
     Text(text, Modifier.padding(4.dp, 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
-/** Ciò che si può fare con i pezzi scelti o in mano. */
 @Composable
-private fun Actions(editor: Editor, clipboard: List<Piece>, onCopy: (List<Piece>) -> Unit, onPasted: (Int) -> Unit) = Scrolling {
-    val selected = editor.selected
-    @Composable
-    fun action(label: String, enabled: Boolean = true, run: () -> Unit) = AssistChip(run, { Text(label) }, enabled = enabled && !editor.locked)
-    val chosen = editor.layout.pieces.filter { it in selected }
-    if (editor.carry != null) {
-        action("Conferma", editor.carryFits) { editor.drop() }
-        action("Lascia") { editor.cancel() }
-    } else {
-        action("Copia", chosen.isNotEmpty()) { onCopy(chosen) }
-        action("Incolla", clipboard.isNotEmpty()) { onPasted(editor.paste(clipboard)) }
-    }
-    val any = editor.carry != null || chosen.isNotEmpty()
-    action("Ruota", any) { editor.turn(Turn.RIGHT) }
-    action("Specchia ↔", any) { editor.turn(Turn.FLIP_X) }
-    action("Specchia ↕", any) { editor.turn(Turn.FLIP_Y) }
-    if (editor.carry == null && chosen.isNotEmpty()) {
-        action("Togli") { editor.delete() }
-        if (chosen.any { editor.data[it.id].modes > 1 }) action(if (chosen.any { editor.data[it.id].step > 0 }) "Gira la mira" else "Cambia modalità") { editor.nextMode() }
-        chosen.singleOrNull()?.let { one ->
-            if (one.id == WALL) action("Fila di muri") { editor.select(wallLine(editor.layout.pieces, one)) }
-            else action("Tutti uguali") { editor.select(editor.layout.pieces.filter { it.id == one.id }) }
+private fun Tools(editor: Editor, clipboard: List<Piece>, onPasted: (Int) -> Unit) = Row(Modifier.fillMaxWidth()) {
+    for ((tool, icon) in TOOLS) Command(icon, tool.label, Modifier.weight(1f), editor.tool == tool) { editor.use(tool) }
+    Command(R.drawable.ic_paste, "Incolla", Modifier.weight(1f), enabled = clipboard.isNotEmpty() && !editor.locked) { onPasted(editor.paste(clipboard)) }
+}
+
+/** Comandi per ciò che si ha in mano o si è scelto, di lato sopra la griglia. Spariscono quando non c'è nulla da fare. */
+@Composable
+private fun Actions(editor: Editor, clipboard: List<Piece>, onCopy: (List<Piece>) -> Unit, onPasted: (Int) -> Unit, modifier: Modifier) {
+    val chosen = editor.layout.pieces.filter { it in editor.selected }
+    if (editor.locked || editor.carry == null && chosen.isEmpty()) return
+    Surface(modifier.width(72.dp), RoundedCornerShape(16.dp), MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f), shadowElevation = 3.dp) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp)) {
+            @Composable
+            fun action(icon: Int, label: String, enabled: Boolean = true, turned: Boolean = false, run: () -> Unit) = Command(icon, label, Modifier.fillMaxWidth(), enabled = enabled, turned = turned, onClick = run)
+            if (editor.carry != null) {
+                action(R.drawable.ic_check, "Posa", editor.carryFits) { editor.drop() }
+                action(R.drawable.ic_close, "Lascia") { editor.cancel() }
+            }
+            action(R.drawable.ic_rotate, "Ruota") { editor.turn(Turn.RIGHT) }
+            val aims = (editor.carry ?: chosen).any { editor.data[it.id].step > 0 }
+            if (editor.carry == null && chosen.any { editor.data[it.id].modes > 1 }) action(R.drawable.ic_aim, if (aims) "Mira" else "Modalità") { editor.nextMode() }
+            action(R.drawable.ic_flip, "Specchia") { editor.turn(Turn.FLIP_X) }
+            action(R.drawable.ic_flip, "Capovolgi", turned = true) { editor.turn(Turn.FLIP_Y) }
+            if (editor.carry == null) {
+                action(R.drawable.ic_copy, "Copia") { onCopy(chosen) }
+                action(R.drawable.ic_delete, "Togli") { editor.delete() }
+                chosen.singleOrNull()?.let { one ->
+                    if (one.id == WALL) action(R.drawable.ic_same, "Fila") { editor.select(wallLine(editor.layout.pieces, one)) }
+                    else action(R.drawable.ic_same, "Uguali") { editor.select(editor.layout.pieces.filter { it.id == one.id }) }
+                }
+                action(R.drawable.ic_walls_around, "Recinto") { editor.wallsAround() }
+            }
         }
-        action("Muri attorno") { editor.wallsAround() }
+    }
+}
+
+/** Le scelte dell'analisi accesa, con il modo di spegnerla. */
+@Composable
+private fun Analysis(editor: Editor, view: BoardView, names: Names) {
+    if (!view.heat && view.probe == Probe.NONE) return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ view.heat = false; view.probe = Probe.NONE }) { Icon(painterResource(R.drawable.ic_close), "Spegni l'analisi") }
+        when {
+            view.probe == Probe.REACH -> Choice(editor.data.reach, view.reach, { it?.let { r -> "${names[r.id]} ${decimal(r.range)}" }.orEmpty() }) { view.reach = it }
+            view.probe == Probe.PATH -> Choice(Walker.entries, view.walker, { names[it.id] }) { view.walker = it }
+            else -> Choice(listOf(false, true), view.air, { if (it) "Contro l'aria" else "Contro la terra" }) { view.air = it }
+        }
     }
 }
 
 @Composable
-private fun Views(editor: Editor, view: BoardView, names: Names, onFind: () -> Unit) {
-    @Composable
-    fun toggle(label: String, on: Boolean, set: (Boolean) -> Unit) = FilterChip(on, { set(!on) }, { Text(label) })
-    fun probe(p: Probe) = { on: Boolean -> editor.cancel(); view.probe = if (on) p else Probe.NONE }
-    Scrolling {
-        if (view.picture != null) toggle("Allinea screenshot", view.aligning) { view.aligning = it }
-        toggle("3D", view.iso) { view.iso = it; view.reset() }
-        AssistChip(view::reset, { Text("Centra") })
-        toggle(view.found?.let { "Trova: ${names[it]}" } ?: "Trova", view.found != null) { if (it) onFind() else view.found = null }
-        toggle("Guide", view.guides) { view.guides = it }
-        for (l in Filter.entries.drop(1)) toggle(l.label, view.look == l) { view.look = if (it) l else Filter.ALL }
-        toggle("Raggi", view.ranges) { view.ranges = it }
-        toggle("Calore", view.heat) { view.heat = it }
-        toggle("Portata", view.probe == Probe.REACH) { probe(Probe.REACH)(it); if (view.reach == null) view.reach = editor.data.reach.first() }
-        toggle("Percorso", view.probe == Probe.PATH, probe(Probe.PATH))
-        toggle("Blocca", editor.locked) { editor.cancel(); editor.locked = it }
+private fun Shelves(shelf: Shelf, shelves: Map<Shelf, List<Int>>, editor: Editor, onSelect: (Shelf) -> Unit) =
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+        for (s in Shelf.entries) {
+            val ids = shelves.getValue(s)
+            if (ids.isEmpty()) continue
+            // Quanti pezzi restano da piazzare: si vede subito quale scheda è incompleta.
+            val left = ids.sumOf { id -> (editor.data.total(editor.layout, id) - editor.layout.pieces.count { it.id == id }).coerceAtLeast(0) }
+            FilterChip(s == shelf, { onSelect(s) }, { Text(if (left > 0) "${s.label} · $left" else s.label) })
+        }
     }
-    if (view.heat) Choice(listOf(false, true), view.air, { if (it) "Contro l'aria" else "Contro la terra" }) { view.air = it }
-    if (view.probe == Probe.REACH) Choice(editor.data.reach, view.reach, { it?.let { r -> "${names[r.id]} ${decimal(r.range)}" }.orEmpty() }) { view.reach = it }
-    if (view.probe == Probe.PATH) Choice(Walker.entries, view.walker, { names[it.id] }) { view.walker = it }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Views(editor: Editor, view: BoardView, scenery: String?, names: Names, onClose: () -> Unit, onFind: () -> Unit, onScenery: () -> Unit, onPicture: () -> Unit) =
+    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        @Composable
+        fun toggle(label: String, on: Boolean, set: (Boolean) -> Unit) = FilterChip(on, { set(!on) }, { Text(label) })
+        fun probe(p: Probe) = { on: Boolean -> editor.cancel(); view.probe = if (on) p else Probe.NONE }
+        @Composable
+        fun section(title: String, content: @Composable FlowRowScope.() -> Unit) {
+            Text(title, Modifier.padding(top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            section("Vista") {
+                toggle("3D", view.iso) { view.iso = it; view.reset() }
+                AssistChip({ view.reset(); onClose() }, { Text("Centra") })
+                toggle("Guide", view.guides) { view.guides = it }
+                toggle(view.found?.let { "Trova: ${names[it]}" } ?: "Trova", view.found != null) { if (it) onFind() else view.found = null }
+            }
+            section("Mostra") { for (l in Filter.entries) toggle(l.label, view.look == l) { view.look = l } }
+            section("Analisi") {
+                toggle("Raggi", view.ranges) { view.ranges = it }
+                toggle("Calore", view.heat) { view.heat = it; if (it) onClose() }
+                toggle("Portata", view.probe == Probe.REACH) { probe(Probe.REACH)(it); if (view.reach == null) view.reach = editor.data.reach.first(); if (it) onClose() }
+                toggle("Percorso", view.probe == Probe.PATH) { probe(Probe.PATH)(it); if (it) onClose() }
+            }
+            section("Sfondo") {
+                AssistChip({ onScenery() }, { Text(scenery?.let { "Scenario: ${sceneryLabel(it)}" } ?: "Scegli lo scenario") }, leadingIcon = { Icon(painterResource(R.drawable.ic_scenery), null, Modifier.size(18.dp)) })
+                AssistChip({ onPicture(); onClose() }, { Text(if (view.picture == null) "Ricalca uno screenshot" else "Togli lo screenshot") })
+                if (view.picture != null) toggle("Allinea screenshot", view.aligning) { view.aligning = it }
+            }
+            section("Modifiche") { toggle("Blocca la base", editor.locked) { editor.cancel(); editor.locked = it } }
+        }
+    }
+
+/** Miniature degli scenari del gioco: ognuna si scarica quando compare. */
+@Composable
+private fun SceneryPicker(sceneries: Sceneries, chosen: String?, onClose: () -> Unit, onPick: (String?) -> Unit) = AlertDialog(
+    onClose, { TextButton(onClose) { Text("Chiudi") } }, title = { Text("Scenario", style = MaterialTheme.typography.titleLarge) },
+    text = {
+        LazyVerticalGrid(GridCells.Adaptive(112.dp), Modifier.heightIn(max = 520.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { SceneryItem("Nessuno", null, chosen == null) { onPick(null) } }
+            items(sceneries.names, { it }) { name ->
+                val image by produceState<ImageBitmap?>(null, name) { value = sceneries.load(name)?.asImageBitmap() }
+                SceneryItem(sceneryLabel(name), image, chosen == name) { onPick(name) }
+            }
+        }
+    },
+)
+
+@Composable
+private fun SceneryItem(label: String, image: ImageBitmap?, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (selected) scheme.secondaryContainer else Color.Transparent).selectable(selected, role = Role.Button, onClick = onClick).padding(4.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(714f / 490f).clip(RoundedCornerShape(8.dp)).background(scheme.surfaceContainerHighest), Alignment.Center) {
+            if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Text(label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 private fun decimal(v: Float) = (if (v % 1 == 0f) "${v.toInt()}" else "$v").replace('.', ',')
@@ -328,13 +450,17 @@ private fun PaletteItem(id: Int, editor: Editor, names: Names, game: GameData) {
     val placed = editor.layout.pieces.count { it.id == id }
     val total = editor.data.total(editor.layout, id)
     val active = editor.tool == Tool.PLACE && editor.placing == id
+    val scheme = MaterialTheme.colorScheme
     Column(
-        Modifier.width(76.dp).clickable(onClickLabel = "Piazza", role = Role.Button) { editor.use(Tool.PLACE, id) }.padding(4.dp),
+        Modifier.width(76.dp).padding(2.dp).clip(RoundedCornerShape(12.dp)).background(if (active) scheme.secondaryContainer else Color.Transparent)
+            .selectable(active, role = Role.Button) { editor.use(Tool.PLACE, id) }.padding(4.dp)
+            // Completati restano al loro posto, più tenui: le figure non cambiano posizione mentre si costruisce.
+            .alpha(if (placed < total || active) 1f else 0.5f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Picture(id, R.drawable.ic_flag, if (active) MaterialTheme.colorScheme.primary else Color.Transparent, 44, game.level(id, editor.layout.townHall))
-        Text(names[id], style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        Text("$placed/$total", style = MaterialTheme.typography.labelMedium, color = if (placed < total) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Picture(id, R.drawable.ic_flag, Color.Transparent, 44, game.level(id, editor.layout.townHall))
+        Text(names[id], style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text("$placed/$total", style = MaterialTheme.typography.labelMedium, color = if (placed < total) scheme.primary else scheme.onSurfaceVariant)
     }
 }
 

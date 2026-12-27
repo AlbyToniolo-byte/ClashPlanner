@@ -234,6 +234,10 @@ class BaseTest {
         assertTrue(o.getString("sha").matches(Regex("[0-9a-f]{40}")))
         val names = o.getJSONArray("names").let { a -> List(a.length()) { a.getString(it) } }
         assertTrue(names.size > 50 && "classic_scenery" in names)
+        names.forEach {
+            val fit = fitOf(o.getJSONObject("fits").getString(it))!!
+            assertTrue("$it $fit", abs(fit.x - 0.5f) < 0.02f && abs(fit.y - 0.5f) < 0.02f && fit.field in 0.72f..0.92f && fit.tilt in 0.74f..0.76f)
+        }
         assertEquals("Epic jungle", sceneryLabel("epic_jungle_scenery"))
         assertEquals("Clash games stadium", sceneryLabel("clash_games_stadium"))
     }

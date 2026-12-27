@@ -58,13 +58,14 @@ fun OnlineTab(now: Long, onLevels: () -> Unit) {
         return
     }
     val s = state
+    val trail = remember(s) { s?.let { Store(context).load()?.tag?.let { tag -> store.trail(tag, s.ranked.season) } }.orEmpty() }
     Columns {
         if (error.isNotEmpty()) wide { Text(error, color = MaterialTheme.colorScheme.error) }
         // Una guerra in corso scade prima della settimana classificata, quindi sta in cima.
         if (s?.war != null) war(s, now)
         if (s != null) {
             wide { Header("Classificata") }
-            ranked(s.ranked, leagues, now)
+            ranked(s.ranked, leagues, now, trail)
             if (s.war == null) war(s, now)
         }
         wide {

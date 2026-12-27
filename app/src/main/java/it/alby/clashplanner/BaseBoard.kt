@@ -18,6 +18,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -94,6 +99,8 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
     val data = editor.data
     val layout = editor.layout
     val measurer = rememberTextMeasurer()
+    // Per i pezzi senza immagine di gioco, oggi solo il Vessillo dell'eroe.
+    val flag = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_flag))
     val scheme = MaterialTheme.colorScheme
     val heat = remember(layout, view.heat, view.air) { if (view.heat) data.heat(layout, view.air) else null }
     // Da dietro in avanti, così le figure davanti coprono quelle dietro. Non cambia con zoom e spostamento.
@@ -236,7 +243,7 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
             if (view.look == Filter.SCOUT && hidden) continue
             val outline = piece.id != WALL && (view.look == Filter.WALLS || view.look == Filter.TRAPS && !hidden)
             val dim = view.found != null && piece.id != view.found || view.picture != null && view.aligning
-            building(p, data, piece, pictures[piece.id], measurer, outline, if (dim) 0.25f else 1f, scheme)
+            building(p, data, piece, pictures[piece.id], flag, outline, if (dim) 0.25f else 1f, scheme)
             if (probing && target != null && data.distance(piece, view.dummy.x, view.dummy.y) <= target.range) drawPath(tile(p, piece.x, piece.y, data[piece.id].size), Color(0xFF3FBF5A), style = Stroke(2.dp.toPx()))
         }
         if (view.guides) guides(p, scheme.tertiary)
@@ -247,7 +254,7 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
         editor.carry?.let { held ->
             val color = if (editor.carryFits) Color(0xFF3FBF5A) else scheme.error
             for (piece in held.sortedBy { it.x + it.y }) {
-                building(p, data, piece, pictures[piece.id], measurer, false, 0.8f, scheme)
+                building(p, data, piece, pictures[piece.id], flag, false, 0.8f, scheme)
                 drawPath(tile(p, piece.x, piece.y, data[piece.id].size), color.copy(alpha = 0.35f))
                 drawPath(tile(p, piece.x, piece.y, data[piece.id].size), color, style = Stroke(2.dp.toPx()))
             }
@@ -320,7 +327,7 @@ private fun DrawScope.guides(p: Projection, color: Color) {
         drawLine(color, p.at(a.first, a.second), p.at(b.first, b.second), 1.5.dp.toPx(), pathEffect = dash)
 }
 
-private fun DrawScope.building(p: Projection, data: BaseData, piece: Piece, image: ImageBitmap?, measurer: TextMeasurer, outline: Boolean, alpha: Float, scheme: ColorScheme) {
+private fun DrawScope.building(p: Projection, data: BaseData, piece: Piece, image: ImageBitmap?, flag: Painter, outline: Boolean, alpha: Float, scheme: ColorScheme) {
     val b = data[piece.id]
     val color = COLORS.getValue(b.group)
     val ground = tile(p, piece.x, piece.y, b.size)
@@ -336,9 +343,9 @@ private fun DrawScope.building(p: Projection, data: BaseData, piece: Piece, imag
         val h = (image.height * scale).roundToInt()
         drawImage(image, dstOffset = IntOffset((center.x - w / 2f).roundToInt(), (center.y - h / 2f).roundToInt()), dstSize = IntSize(w, h), alpha = alpha)
     } else {
-        // Misurato a parte: dato il punto, drawText limita la larghezza al bordo e fuori dallo schermo va in errore.
-        val text = measurer.measure("E", small(scheme.onSurface))
-        drawText(text, topLeft = center - Offset(text.size.width / 2f, text.size.height / 2f), alpha = alpha)
+        // Cresce con lo zoom come le figure, centrata sulla casella.
+        val side = p.radii(half).width * 1.2f
+        translate(center.x - side / 2, center.y - side / 2) { with(flag) { draw(Size(side, side), alpha, ColorFilter.tint(scheme.onSurface)) } }
     }
 }
 

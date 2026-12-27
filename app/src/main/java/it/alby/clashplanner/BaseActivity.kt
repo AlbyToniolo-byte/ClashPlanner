@@ -55,7 +55,7 @@ class BaseActivity : ComponentActivity() {
         enableEdgeToEdge()
         val data = BaseData.load(this)
         val townHall = Store(this).load()?.sections?.get("buildings")?.firstOrNull { it.id == TOWN_HALL }?.level ?: data.townHalls.last
-        bases = Bases(BaseStore(this, data), townHall.coerceIn(data.townHalls)) { Toast.makeText(this, "Base non salvata: $it", Toast.LENGTH_LONG).show() }
+        bases = Bases(BaseStore(this, data), townHall.coerceIn(data.townHalls)) { runOnUiThread { Toast.makeText(this, "Base non salvata: $it", Toast.LENGTH_LONG).show() } }
         val names = Names(this)
         val game = GameData.load(this)
         setContent { ClashTheme { Surface(Modifier.fillMaxSize()) { BaseScreen(bases, data, names, game, ::finish) } } }
@@ -85,9 +85,15 @@ class Bases(private val store: BaseStore, val townHall: Int, private val onError
     fun show(base: SavedBase) { all = listOf(base) + (all - base) }
     fun delete(base: SavedBase) { all = (all - base).ifEmpty { listOf(empty("Base 1")) } }
 
+    private val lock = Any()
+
+    /** Scrive l'ultima versione, da qualsiasi thread: chi arriva per ultimo trova lo stato più recente, mai uno vecchio. */
     fun flush() {
-        if (all === saved) return
-        runCatching { store.save(all) }.onSuccess { saved = all }.onFailure { onError(it.message) }
+        synchronized(lock) {
+            val now = all
+            if (now === saved) return
+            runCatching { store.save(now) }.onSuccess { saved = now }.onFailure { onError(it.message) }
+        }
     }
 }
 
@@ -108,7 +114,8 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
     // Un avviso nuovo sostituisce il precedente: in coda resterebbero a schermo per minuti.
     fun say(text: String) { toast?.cancel(); toast = Toast.makeText(context, text, Toast.LENGTH_LONG).apply { show() } }
 
-    LaunchedEffect(bases.all) { delay(500); bases.flush() }
+    // Subito e fuori dal thread principale: anche se il processo muore senza onStop la modifica è già scritta.
+    LaunchedEffect(bases.all) { withContext(Dispatchers.IO) { bases.flush() } }
     val pictures by produceState(emptyMap<Int, ImageBitmap>(), layout.townHall) {
         value = withContext(Dispatchers.Default) {
             data.pieces.keys.mapNotNull { id -> Pictures.of(context, id, game.level(id, layout.townHall))?.let { id to it.asImageBitmap() } }.toMap()
@@ -325,7 +332,7 @@ private fun PaletteItem(id: Int, editor: Editor, names: Names, game: GameData) {
         Modifier.width(76.dp).clickable(onClickLabel = "Piazza", role = Role.Button) { editor.use(Tool.PLACE, id) }.padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Picture(id, R.drawable.ic_home, if (active) MaterialTheme.colorScheme.primary else Color.Transparent, 44, game.level(id, editor.layout.townHall))
+        Picture(id, R.drawable.ic_flag, if (active) MaterialTheme.colorScheme.primary else Color.Transparent, 44, game.level(id, editor.layout.townHall))
         Text(names[id], style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         Text("$placed/$total", style = MaterialTheme.typography.labelMedium, color = if (placed < total) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }

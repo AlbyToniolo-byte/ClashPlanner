@@ -231,7 +231,8 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
             val corner = p.fromPlane(view.pictureAt) - Offset(width / 2, height / 2)
             drawImage(image.asImageBitmap(), dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()), dstSize = IntSize(width.roundToInt(), height.roundToInt()))
         }
-        grid(p, scheme.outline)
+        // Sopra uno screenshot la griglia normale sparisce: per allinearlo servono righe e bordo ben visibili.
+        if (view.picture != null) grid(p, Color.White, 0.45f, Color(0xFFFFE000)) else grid(p, scheme.outline)
         heat?.let { heat ->
             val top = heat.max().coerceAtLeast(1)
             for (t in heat.indices) if (heat[t] > 0) drawPath(tile(p, t % GRID, t / GRID, 1), lerp(Color(0xFFF5C362), Color(0xFFD02020), heat[t].toFloat() / top).copy(alpha = 0.25f + 0.5f * heat[t] / top))
@@ -309,13 +310,14 @@ private fun polygon(p: Projection, points: List<Pair<Float, Float>>) = Path().ap
 
 private fun tile(p: Projection, x: Int, y: Int, size: Int) = polygon(p, listOf(x to y, x + size to y, x + size to y + size, x to y + size).map { (a, b) -> a.toFloat() to b.toFloat() })
 
-private fun DrawScope.grid(p: Projection, color: Color) {
-    for (i in 0..GRID) {
-        val edge = i == 0 || i == GRID
-        val tone = color.copy(alpha = if (edge) 0.9f else 0.18f)
-        drawLine(tone, p.at(i.toFloat(), 0f), p.at(i.toFloat(), GRID.toFloat()), if (edge) 2.dp.toPx() else 1f)
-        drawLine(tone, p.at(0f, i.toFloat()), p.at(GRID.toFloat(), i.toFloat()), if (edge) 2.dp.toPx() else 1f)
+private fun DrawScope.grid(p: Projection, color: Color, inner: Float = 0.18f, edge: Color = color.copy(alpha = 0.9f)) {
+    val g = GRID.toFloat()
+    for (i in 1 until GRID) {
+        drawLine(color.copy(alpha = inner), p.at(i.toFloat(), 0f), p.at(i.toFloat(), g), 1f)
+        drawLine(color.copy(alpha = inner), p.at(0f, i.toFloat()), p.at(g, i.toFloat()), 1f)
     }
+    for ((a, b) in listOf((0f to 0f) to (g to 0f), (g to 0f) to (g to g), (g to g) to (0f to g), (0f to g) to (0f to 0f)))
+        drawLine(edge, p.at(a.first, a.second), p.at(b.first, b.second), 2.dp.toPx())
 }
 
 /** Croce centrale e diagonali, per allineare una base simmetrica. */

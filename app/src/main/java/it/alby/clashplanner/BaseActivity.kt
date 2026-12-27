@@ -254,7 +254,7 @@ private fun Hint(editor: Editor, view: BoardView, legs: List<Leg>) {
     val layout = editor.layout
     val reach = view.reach
     val text = when {
-        view.aligning -> "Sposta e ingrandisci lo screenshot finché il prato coincide con la griglia"
+        view.aligning -> "Con uno o due dita porta il bordo giallo sul limite della zona edificabile"
         editor.carry != null -> if (editor.carryFits) "Trascina o conferma" else "Qui non c'è posto: trascina altrove"
         view.probe == Probe.PATH -> if (legs.isEmpty()) "Sposta il punto di partenza su una casella libera" else "${legs.size} edifici, ${legs.sumOf { it.walls.size }} muri aperti. Percorso indicativo" + if (legs.size > SHOWN_LEGS) ", si vedono i primi $SHOWN_LEGS" else ""
         view.probe == Probe.REACH && reach != null -> {

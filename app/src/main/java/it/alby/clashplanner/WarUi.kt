@@ -47,15 +47,17 @@ fun LazyGridScope.war(state: OnlineState, now: Long) {
 
 @Composable
 private fun Score(war: War, now: Long, fighting: Boolean) {
-    val soft = Color.White.copy(alpha = 0.75f)
+    val soft = heroSoft()
+    val strong = heroText()
+    val gold = accent()
     Column(Modifier.hero().padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("${war.stars}", color = Gold, style = MaterialTheme.typography.headlineMedium)
-            Icon(painterResource(R.drawable.ic_star), "stelle", Modifier.size(24.dp), Gold)
-            Text("${war.theirStars}", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("${war.stars}", color = gold, style = MaterialTheme.typography.headlineMedium)
+            Icon(painterResource(R.drawable.ic_star), "stelle", Modifier.size(24.dp), gold)
+            Text("${war.theirStars}", color = strong, style = MaterialTheme.typography.headlineMedium)
         }
-        Text("Contro ${war.opponent}", color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(warLine(war, now), color = if ((war.attacksLeft ?: 0) > 0) Gold else soft, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        Text("Contro ${war.opponent}", color = strong, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(warLine(war, now), color = if ((war.attacksLeft ?: 0) > 0) gold else soft, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         if (fighting && war.bases.isNotEmpty()) Column(Modifier.widthIn(max = 360.dp).padding(top = 8.dp), Arrangement.spacedBy(4.dp)) {
             fun percent(p: Double) = String.format(Locale.ITALIAN, "%.1f%%", p)
             Versus(percent(war.percent), "Distruzione", percent(war.theirPercent))
@@ -66,9 +68,9 @@ private fun Score(war: War, now: Long, fighting: Boolean) {
 
 @Composable
 private fun Versus(ours: String, label: String, theirs: String) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(ours, Modifier.weight(1f), Gold, style = MaterialTheme.typography.labelLarge)
-    Text(label, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
-    Text(theirs, Modifier.weight(1f), Color.White, textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge)
+    Text(ours, Modifier.weight(1f), accent(), style = MaterialTheme.typography.labelLarge)
+    Text(label, color = heroSoft(), style = MaterialTheme.typography.bodyMedium)
+    Text(theirs, Modifier.weight(1f), heroText(), textAlign = TextAlign.End, style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable

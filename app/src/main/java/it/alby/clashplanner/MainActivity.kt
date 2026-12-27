@@ -9,6 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -97,15 +100,21 @@ internal fun App(village: Village?, names: Names, data: GameData, plans: PlanSto
         // Anche quando le ore attive finiscono o ricominciano: un lavoro non avviato in tempo va rimandato.
         val opening = settings.opening(now, ZoneId.systemDefault())
         val jobs = remember(village, settings, finished, uses, opening.takeIf { it > now }) { village?.let { plan(it, data, settings, now, uses = uses) }.orEmpty() }
-        BoxWithConstraints {
+        // La carta (o il cielo) sta dietro a tutto: barre e pagine sono trasparenti per lasciarla vedere.
+        BoxWithConstraints(Modifier.backdrop()) {
             // Sul pieghevole aperto la navigazione passa di lato, dove arrivano i pollici.
             val side = maxWidth >= 600.dp && village != null
+            val rule = ink()
             Scaffold(
+                containerColor = Color.Transparent,
+                // Con il fondo trasparente Material non sa che colore dare al testo: va indicato, o resta nero anche di sera.
+                contentColor = MaterialTheme.colorScheme.onBackground,
                 topBar = {
                     TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                         title = {
                             Column {
-                                Text(if (village == null) "Clash Planner" else page.label, style = MaterialTheme.typography.titleLarge)
+                                Text(if (village == null) "Clash Planner" else page.label, color = rule, style = MaterialTheme.typography.titleLarge)
                                 if (village != null) Text("Esportato ${clock(village.exportedAt)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         },
@@ -118,13 +127,14 @@ internal fun App(village: Village?, names: Names, data: GameData, plans: PlanSto
                     )
                 },
                 bottomBar = {
-                    if (village != null && !side) NavigationBar {
+                    // Una riga d'inchiostro separa la barra dalla pagina, come il margine di un foglio.
+                    if (village != null && !side) NavigationBar(Modifier.drawWithContent { drawContent(); drawLine(rule, Offset.Zero, Offset(size.width, 0f), 1.5f * density) }) {
                         for (p in Page.entries) NavigationBarItem(page == p, { go(p) }, { Icon(painterResource(p.icon), null) }, label = { Text(p.label) })
                     }
                 },
             ) { padding ->
                 Row(Modifier.padding(padding).fillMaxSize()) {
-                    if (side) NavigationRail {
+                    if (side) NavigationRail(Modifier.drawWithContent { drawContent(); drawLine(rule, Offset(size.width, 0f), Offset(size.width, size.height), 1.5f * density) }, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                         for (p in Page.entries) NavigationRailItem(page == p, { go(p) }, { Icon(painterResource(p.icon), null) }, label = { Text(p.label) })
                     }
                     if (village == null) Welcome(onImport)

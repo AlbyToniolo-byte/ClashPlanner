@@ -59,26 +59,29 @@ private fun Hero(village: Village, names: Names, now: Long) {
     val busy = active.count { it.slot == Slot.BUILDER && !it.extra }
     val total = maxOf(village.builders(), busy)
     val next = active.firstOrNull()
-    val soft = Color.White.copy(alpha = 0.75f)
-    Column(Modifier.hero().padding(24.dp)) {
-        Text(if (next == null) "Nessun miglioramento in corso" else "Prossimo a finire", color = soft, style = MaterialTheme.typography.bodyMedium)
-        if (next != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(names[next.id], color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    Text(remaining(next.endsAt - now), Modifier.padding(top = 8.dp), color = Gold, style = MaterialTheme.typography.headlineMedium)
-                    Text((if (next.helped) "circa " else "") + clock(next.endsAt), color = soft, style = MaterialTheme.typography.bodyMedium)
+    val soft = heroSoft()
+    val strong = heroText()
+    val gold = accent()
+    // Il sigillo sporge dall'angolo come quello di una lettera: dice a colpo d'occhio quanti costruttori lavorano.
+    Box(Modifier.padding(top = 8.dp, end = 4.dp)) {
+        Column(Modifier.hero().padding(24.dp)) {
+            Text(if (next == null) "Nessun miglioramento in corso" else "Prossimo a finire", color = soft, style = MaterialTheme.typography.bodyMedium)
+            if (next != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(names[next.id], color = strong, style = MaterialTheme.typography.titleLarge)
+                        Text(remaining(next.endsAt - now), Modifier.padding(top = 8.dp), color = gold, style = MaterialTheme.typography.headlineMedium)
+                        Text((if (next.helped) "circa " else "") + clock(next.endsAt), color = soft, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Picture(next.id, next.slot.icon, Color.Transparent, 88, next.level)
                 }
-                Picture(next.id, next.slot.icon, Color.White, 88, next.level)
             }
+            Row(Modifier.padding(top = 24.dp), Arrangement.spacedBy(4.dp)) {
+                repeat(total) { Box(Modifier.weight(1f).height(6.dp).background(if (it < busy) gold else soft.copy(alpha = 0.25f))) }
+            }
+            Text(builderLine(total, busy), Modifier.padding(top = 8.dp), color = strong, style = MaterialTheme.typography.labelLarge)
         }
-        Row(Modifier.padding(top = 24.dp), Arrangement.spacedBy(4.dp)) {
-            repeat(total) { Box(Modifier.weight(1f).height(8.dp).background(if (it < busy) Gold else Color.White.copy(alpha = 0.2f), CircleShape)) }
-        }
-        Text(
-            builderLine(total, busy),
-            Modifier.padding(top = 8.dp), color = Color.White, style = MaterialTheme.typography.labelLarge,
-        )
+        if (busy > 0) SealMark("$busy", Modifier.align(Alignment.TopEnd).offset(4.dp, (-8).dp))
     }
 }
 
@@ -109,12 +112,12 @@ private fun AutoImport(resumes: Int) {
 /** Primo avvio: spiega i tre passaggi e mette il pulsante subito sotto. */
 @Composable
 fun Welcome(onImport: () -> Unit) = Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-    Text("Porta qui il tuo villaggio", style = MaterialTheme.typography.headlineMedium)
+    Text("Porta qui il tuo villaggio", color = ink(), style = MaterialTheme.typography.headlineMedium)
     listOf(
         "Nel gioco apri Impostazioni → Altre impostazioni", "In Esportazione dati tocca Copia", "Torna qui: l'importazione parte da sola",
     ).forEachIndexed { i, step ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(32.dp).background(Ink, CircleShape), Alignment.Center) { Text("${i + 1}", color = Gold, style = MaterialTheme.typography.labelLarge) }
+            SealMark("${i + 1}")
             Text(step, style = MaterialTheme.typography.bodyLarge)
         }
     }

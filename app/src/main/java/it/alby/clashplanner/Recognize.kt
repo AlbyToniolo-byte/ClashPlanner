@@ -353,12 +353,14 @@ fun BaseData.recognize(image: Raster, sprites: List<Sprite>, log: (String) -> Un
     }
     progress(0.9f)
     val any = hits.flatMap { it.orEmpty() }.sortedByDescending { it.score }
-    // Il municipio stesso, se si vede bene. Altrimenti il più basso che possiede tutto ciò che si riconosce con certezza: livelli diversi
-    // possono avere la stessa figura, e allora vale il primo.
-    val level = (any.firstOrNull { it.sprite.id == TOWN_HALL && it.score > SURE }?.sprite?.level
-        ?: any.filter { it.score > 0.78f && this[it.sprite.id].group != "trap" }.groupBy { Triple(it.sprite.id, it.x, it.y) }.values
-            .maxOfOrNull { same -> maxOf(same.filter { it.score > same[0].score - 0.02f }.minOf { it.sprite.townHall }, this[same[0].sprite.id].counts.indexOfFirst { it > 0 } + 1) }
-        ?: townHalls.last).coerceIn(townHalls)
+    // Il livello lo dice l'insieme degli edifici riconosciuti con certezza: ognuno richiede un municipio minimo, e conta il terzo più alto perché
+    // uno o due errori non bastino. Livelli diversi possono avere la stessa figura: vale il primo.
+    val proofs = any.filter { it.score > 0.7f && it.sprite.id != TOWN_HALL && this[it.sprite.id].group != "trap" }.groupBy { Triple(it.sprite.id, it.x, it.y) }.values
+        .map { same -> maxOf(same.filter { it.score > same[0].score - 0.02f }.minOf { it.sprite.townHall }, this[same[0].sprite.id].counts.indexOfFirst { it > 0 } + 1) }.sortedDescending()
+    val proven = proofs.getOrNull(2) ?: proofs.lastOrNull()
+    // La figura del municipio può solo confermarlo o alzarlo, per chi ha gli edifici indietro. Da sola inganna: quelle dei primi livelli somigliano a troppe cose.
+    val seen = any.firstOrNull { it.sprite.id == TOWN_HALL && it.score > SURE && it.sprite.level >= (proven ?: 0) }?.sprite?.level
+    val level = (seen ?: proven ?: townHalls.last).coerceIn(townHalls)
     val all = any.filter { it.sprite.townHall <= level && (it.sprite.id != TOWN_HALL || it.sprite.level == level) }
     log("municipio $level")
 

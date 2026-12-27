@@ -201,7 +201,7 @@ private fun Defenses(id: Int, level: Int, present: List<Int>, names: Names, onSe
 
 /** Più comodo di una fila di livelli da scorrere: di solito ci si sposta di uno o due dal valore proposto. */
 @Composable
-private fun Stepper(label: String, value: Int, range: IntRange, note: String = "", picture: Int? = null, zero: String = "no", onChange: (Int) -> Unit) =
+fun Stepper(label: String, value: Int, range: IntRange, note: String = "", picture: Int? = null, zero: String = "no", onChange: (Int) -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (picture != null) Picture(picture, R.drawable.ic_lab, Slot.LAB.tint(), 40)
         Column(Modifier.weight(1f)) {

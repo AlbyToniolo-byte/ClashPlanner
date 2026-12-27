@@ -40,6 +40,11 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@style/Transparent" />
+        <!-- Gestisce da sé rotazione e apertura del telefono, per non perdere cronologia e pezzi in mano. -->
+        <activity
+            android:name=".BaseActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation"
+            android:exported="false" />
         <service
             android:name=".ImportTile"
             android:exported="true"

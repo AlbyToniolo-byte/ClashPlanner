@@ -1,5 +1,6 @@
 package it.alby.clashplanner
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.dp
 private const val PROGRESS = "Progressi"
 private const val ARMY_LINK = "Link esercito"
 private const val ZAPQUAKE = "ZapQuake"
+private const val EDITOR = "Editor basi"
 private val GROUPS = linkedMapOf(
     PROGRESS to emptyList(),
     "Eroi" to listOf("heroes", "equipment", "pets", "guardians", "helpers"),
@@ -103,6 +105,8 @@ private fun Hub(village: Village, data: GameData, onGroup: (String?) -> Unit) {
                         Tile(ARMY_LINK, when (saved) { 0 -> "Leggi e salva eserciti"; 1 -> "1 esercito salvato"; else -> "$saved eserciti salvati" }, icon = R.drawable.ic_war),
                     ), onGroup,
                 )
+                Header("Per difendere")
+                Tiles(listOf(Tile(EDITOR, "Disegna una base, controlla raggi e danni, inviala", WALL, 99))) { context.startActivity(Intent(context, BaseActivity::class.java)) }
                 Header("Livelli")
                 Tiles(listOfNotNull(levels("Eroi", 28000000), levels("Esercito", 4000008), levels("Edifici", 1000009, 99), levels("Base del costruttore", 1000034, 99)), onGroup)
             }

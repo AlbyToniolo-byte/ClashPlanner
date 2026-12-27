@@ -1,4 +1,4 @@
-// Rigenera names.json, upgrades.json, leagues.json, api_names.json e zapquake.json in app/src/main/assets dai dati di gioco di ClashKingInc/clashy.py (MIT).
+// Rigenera names.json, upgrades.json, leagues.json, api_names.json, zapquake.json e base.json in app/src/main/assets dai dati di gioco di ClashKingInc/clashy.py (MIT).
 // Uso, dalla radice del progetto: node tools/gamedata.mjs   (richiede gh autenticato)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -113,10 +113,46 @@ for (const [id, { damage }] of Object.entries(GEAR))
   if (data.equipment.find((e) => e._id === +id)?.levels.length !== damage.length) console.warn(`ATTENZIONE: livelli di ${names[id]} cambiati nella fonte, ricontrollare GEAR`);
 const zapquake = { lightning: { space: lightning.housing_space, damage: lightning.levels.map((l) => l.damage) }, earthquake: { space: quake.housing_space, permille: QUAKE }, equipment: GEAR, defenses };
 
+// Editor di basi: ingombro, quantità per municipio, raggio e danno. Un raggio di 100 è una casella.
+const townHalls = data.buildings.find((b) => b._id === 1000001).levels;
+const WALL = 1000010, BANNER = 1000900;
+const pieces = {};
+for (const o of [...data.buildings, ...data.traps]) {
+  if ((o.village ?? 'home') !== 'home' || o._id === 1000001) continue;
+  let total = 0;
+  const counts = townHalls.map((l) => (total += (l.unlocks ?? []).find((u) => u._id === o._id)?.quantity ?? 0)).map((n, i) => (merged[o._id] && i + 1 >= merged[o._id] ? 0 : n));
+  if (!total) { console.warn('senza quantità:', o._id, o.name); continue; }
+  const trap = data.traps.includes(o), shot = (l) => l.dps || Math.round((l.damage ?? 0) * 1000 / l.attack_speed) || 0;
+  // Ogni riga: municipio, raggio, raggio minimo, danno al secondo, poi gli stessi tre valori della seconda modalità.
+  const rows = trap || !o.levels.some((l) => l.attack_range) || o._id === CASTLE ? [] : o.levels.filter((l) => l.attack_range).map((l) => [
+    l.required_townhall ?? UNKNOWN_TOWN_HALL[o._id], l.attack_range, l.min_range ?? 0, shot(l), ...(l.alt ? [l.alt.attack_range, l.alt.min_range ?? 0, shot(l.alt)] : [])]);
+  const aim = (x) => (x.is_air_targeting ? 1 : 0) + (x.is_ground_targeting ? 2 : 0);
+  const uses = {};
+  for (const m of o.levels[0].merge_requirement ?? []) uses[m._id] = (uses[m._id] ?? 0) + 1;
+  pieces[o._id] = {
+    size: o.width, ...(trap ? {} : { hit: o.hitbox_width ?? 1 }),
+    group: trap ? 'trap' : o._id === WALL ? 'wall' : o.type === 'Defense' || o._id === HUT ? 'defense' : o.type === 'Resource' ? 'resource' : 'other', counts,
+    ...(rows.length ? { rows, aim: o._id === HUT ? 3 : aim(o) || o.levels.reduce((all, l) => all | aim(l), 0) } : {}), ...(rows.length && o.alt ? { alt: aim(o.alt) } : {}),
+    ...(trap ? { trigger: o.trigger_radius, aim: (o.air_trigger ? 1 : 0) + (o.ground_trigger ? 2 : 0) } : {}),
+    ...(o.cone_angle ? { cone: o.cone_angle, step: o.aim_rotate_step } : {}), ...(Object.keys(uses).length ? { uses } : {}),
+  };
+}
+pieces[1000001] = { size: 4, hit: 3, group: 'other', counts: townHalls.map(() => 1) };
+// I vessilli degli eroi non sono nella fonte: quantità e ingombro osservati nell'editor di goofygoblins.gg, identificatore interno all'app.
+pieces[BANNER] = { size: 2, hit: 1, group: 'other', counts: [0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4] };
+names[BANNER] = 'Vessillo dell\'eroe';
+const reach = [...data.troops, ...data.heroes].filter((t) => (t.village ?? 'home') === 'home' && !t.is_seasonal && !t.squad && t.attack_range >= 100 && t.attack_range < 5000)
+  .map((t) => [t._id, t.attack_range, t.is_flying ? 1 : 0]);
+const radius = data.spells.filter((s) => !s.is_seasonal && s.levels.at(-1).radius).map((s) => [s._id, Math.round(s.levels.at(-1).radius * 100)]);
+// La fonte dà la capanna di B.O.B dal municipio 1 e l'officina artigianale solo dal 19: qui vale quanto mostra goofygoblins.gg.
+for (const [id, from] of [[1000064, 6], [1000097, 12]]) pieces[id].counts = townHalls.map((_, i) => (i + 1 >= from ? 1 : 0));
+const base = { pieces, reach, radius };
+
 mkdirSync('app/src/main/assets', { recursive: true });
 writeFileSync('app/src/main/assets/names.json', JSON.stringify(names, null, 1) + '\n');
 writeFileSync('app/src/main/assets/upgrades.json', JSON.stringify({ source: sha, date, items: upgrades }) + '\n');
 writeFileSync('app/src/main/assets/api_names.json', JSON.stringify(api, null, 1) + '\n');
 writeFileSync('app/src/main/assets/leagues.json', JSON.stringify(leagues, null, 1) + '\n');
 writeFileSync('app/src/main/assets/zapquake.json', JSON.stringify({ source: sha, date, ...zapquake }) + '\n');
+writeFileSync('app/src/main/assets/base.json', JSON.stringify({ source: sha, date, ...base }) + '\n');
 console.log(`${Object.keys(names).length} nomi, ${Object.keys(upgrades).length} voci con miglioramenti, dati del ${date} (${sha.slice(0, 7)})`);

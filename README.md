@@ -48,6 +48,18 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 <img src="docs/schermate/pieghevole.webp" width="600" alt="Scheda In corso su un pieghevole aperto, con due colonne">
 </div>
 
+### Editor basi
+
+Si apre da **Villaggio**, a schermo intero. Disegna una base del villaggio principale, dal municipio 2 al 19, con i pezzi che quel municipio può avere.
+
+- **Costruire**: tocca un pezzo in basso e poi la griglia. I muri si tirano con il dito. Sposta, selezione multipla, copia e incolla anche tra basi diverse, rotazione, specchio, recinto di muri attorno a un gruppo, annulla e ripeti.
+- **Guardare**: vista 3D o dall'alto, guide di simmetria, solo muri, solo trappole, vista di chi attacca, ricerca di un edificio, blocco della base.
+- **Analizzare**: raggi delle difese, mappa del danno contro terra o aria, portata di truppe e incantesimi, percorso indicativo di una truppa.
+- **Conservare**: più basi con salvataggio automatico, versioni da ripristinare, note e schizzi. «Invia la base» crea un testo che un altro utente dell'app può incollare.
+- **Ricalcare**: metti uno screenshot sotto la griglia e allinealo con due dita. Gli edifici non vengono riconosciuti da soli.
+
+La base non si può copiare nel gioco: solo Clash of Clans crea quei link. Il percorso considera una truppa sola e la strada in più che accetta per evitare un muro è una stima. La mappa del danno somma tutte le difese a portata e non conta eroi, castello del clan, Torre degli incantesimi e Torre degli spuntoni.
+
 ### Fuori dall'app
 
 - **Avvisi** quando finisce un miglioramento e quando un aiutante è disponibile. Con la chiave API, anche quando restano attacchi da fare in guerra o in classificata prima della scadenza.
@@ -131,7 +143,7 @@ Nella scheda **Battaglie** serve una chiave API personale:
 | Comando | Cosa fa |
 |---|---|
 | `bash build.sh` | Esegue test, lint e APK. Senza la chiave di firma l'APK resta non firmato in `app/build/outputs/apk/release/`. |
-| `node tools/gamedata.mjs` | Rigenera nomi, costi, durate, punti vita delle difese e danno di incantesimi ed equipaggiamenti. |
+| `node tools/gamedata.mjs` | Rigenera nomi, costi, durate, punti vita delle difese, danno di incantesimi ed equipaggiamenti, ingombro e raggio degli edifici. |
 | `node tools/icons.mjs` | Riscarica le icone di gioco. Va eseguito dopo `gamedata.mjs`. |
 
 Gli script Node richiedono `gh` (GitHub CLI) autenticato.

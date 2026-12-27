@@ -3,6 +3,7 @@ package it.alby.clashplanner
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Bundle
@@ -34,6 +35,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +59,12 @@ class BaseActivity : ComponentActivity() {
         val names = Names(this)
         val game = GameData.load(this)
         setContent { ClashTheme { Surface(Modifier.fillMaxSize()) { BaseScreen(bases, data, names, game, ::finish) } } }
+    }
+
+    /** Col tema gestito qui Android non ricrea l'attività: le icone di stato vanno ricolorate a mano. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge()
     }
 
     override fun onStop() {
@@ -93,7 +104,9 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
     var note by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var clipboard by remember { mutableStateOf(emptyList<Piece>()) }
     val layout = editor.layout
-    fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    var toast by remember { mutableStateOf<Toast?>(null) }
+    // Un avviso nuovo sostituisce il precedente: in coda resterebbero a schermo per minuti.
+    fun say(text: String) { toast?.cancel(); toast = Toast.makeText(context, text, Toast.LENGTH_LONG).apply { show() } }
 
     LaunchedEffect(bases.all) { delay(500); bases.flush() }
     val pictures by produceState(emptyMap<Int, ImageBitmap>(), layout.townHall) {
@@ -136,7 +149,7 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
         val board = @Composable { modifier: Modifier -> Board(editor, view, pictures, legs, modifier) { x, y -> note = x to y } }
         val controls = @Composable {
             Hint(editor, view, legs)
-            Actions(editor, clipboard, { clipboard = it }) { left -> if (left > 0) say("$left pezzi in più del consentito: non incollati") }
+            Actions(editor, clipboard, { clipboard = it }) { left -> if (left > 0) say("${pieces(left)} in più del consentito: non incollati") }
             Scrolling { for (t in Tool.entries) if (t != Tool.PLACE || editor.tool == t) FilterChip(editor.tool == t, { editor.use(t) }, { Text(if (t == Tool.PLACE) names[editor.placing] else t.label) }) }
             Views(editor, view, names) { sheet = Sheet.FIND }
         }
@@ -178,7 +191,11 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
             close()
         }
         Sheet.TOWN_HALL -> Dialog("Municipio", close) {
-            Stepper("Livello", layout.townHall, data.townHalls) { level -> editor.townHall(level).let { if (it > 0) say("Tolti $it pezzi che il municipio $level non ha: puoi annullare") } }
+            // Tutti i livelli provati in questa finestra sono una modifica sola, misurata dalla base di partenza.
+            DisposableEffect(editor) { editor.begin(); onDispose { editor.end() } }
+            var removed by remember { mutableIntStateOf(0) }
+            Stepper("Livello", layout.townHall, data.townHalls) { removed = editor.townHall(it) }
+            Soft(if (removed > 0) "Tolti ${pieces(removed)} che il municipio ${layout.townHall} non ha: puoi annullare" else "Si tolgono i pezzi che il municipio scelto non ha.")
         }
         Sheet.FIND -> Dialog("Trova sulla base", close) {
             for (id in layout.pieces.map { it.id }.distinct().sortedBy { names[it] }) Pick("${names[id]} ×${layout.pieces.count { it.id == id }}") { view.found = id; close() }
@@ -191,6 +208,9 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, onClo
     }
     note?.let { (x, y) -> TextDialog("Nota", layout.notes.find { it.x == x && it.y == y }?.text.orEmpty(), MAX_NOTE, { note = null }) { if (!editor.note(x, y, it)) say("Al massimo $MAX_NOTES note per base") } }
 }
+
+/** «1 pezzo», «3 pezzi». */
+fun pieces(n: Int) = if (n == 1) "1 pezzo" else "$n pezzi"
 
 /** L'aspetto di un edificio dipende dal livello: qui il massimo del municipio. */
 private fun GameData.level(id: Int, townHall: Int) = if (id == TOWN_HALL) townHall else this[id]?.steps?.filter { it.townHall <= townHall }?.maxOfOrNull { it.level } ?: 1
@@ -322,10 +342,17 @@ private fun Pick(label: String, onClick: () -> Unit) = Text(label, Modifier.fill
 
 @Composable
 private fun TextDialog(title: String, initial: String, max: Int, onClose: () -> Unit, onDone: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
+    // Testo già scelto e tastiera aperta: si sostituisce scrivendo, senza cercare il cursore.
+    var text by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val focus = remember { FocusRequester() }
     AlertDialog(
-        onClose, { TextButton({ onClose(); onDone(text) }) { Text("Conferma") } }, dismissButton = { TextButton(onClose) { Text("Annulla") } },
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) }, text = { OutlinedTextField(text, { text = it.take(max) }, Modifier.fillMaxWidth(), maxLines = 4) },
+        onClose, { TextButton({ onClose(); onDone(text.text) }) { Text("Conferma") } }, dismissButton = { TextButton(onClose) { Text("Annulla") } },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        text = {
+            OutlinedTextField(text, { text = if (it.text.length <= max) it else it.copy(text = it.text.take(max)) }, Modifier.fillMaxWidth().focusRequester(focus), maxLines = 4)
+            // Qui e non fuori: la finestra si compone a parte, e prima il campo non esiste ancora.
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        },
     )
 }
 
@@ -345,13 +372,13 @@ private fun Removable(label: String, detail: String, onDelete: () -> Unit, onCli
 
 @Composable
 private fun Saved(bases: Bases, onClose: () -> Unit) = Dialog("Le mie basi", onClose) {
-    for (b in bases.all) key(b.id) { Removable(b.name, "Municipio ${b.layout.townHall}, ${b.layout.pieces.size} pezzi", { bases.delete(b) }) { bases.show(b); onClose() } }
+    for (b in bases.all) key(b.id) { Removable(b.name, "Municipio ${b.layout.townHall}, ${pieces(b.layout.pieces.size)}", { bases.delete(b) }) { bases.show(b); onClose() } }
     TextButton({ bases.add(bases.open.name.take(23) + " (copia)", bases.open.layout); onClose() }) { Text("Duplica quella aperta") }
 }
 
 @Composable
 private fun Versions(base: SavedBase, onChange: (List<Version>) -> Unit, onClose: () -> Unit, onRestore: (Version) -> Unit) = Dialog("Versioni", onClose) {
     if (base.versions.isEmpty()) Soft("Salva una versione prima di provare una modifica: potrai tornare indietro anche dopo aver chiuso l'app.")
-    for (v in base.versions) key(v.at) { Removable(clock(v.at / 1000), "Municipio ${v.layout.townHall}, ${v.layout.pieces.size} pezzi", { onChange(base.versions - v) }) { onRestore(v) } }
+    for (v in base.versions) key(v.at) { Removable(clock(v.at / 1000), "Municipio ${v.layout.townHall}, ${pieces(v.layout.pieces.size)}", { onChange(base.versions - v) }) { onRestore(v) } }
     TextButton({ onChange(listOf(Version(System.currentTimeMillis(), base.layout)) + base.versions) }, enabled = base.versions.none { it.layout == base.layout }) { Text("Salva versione attuale") }
 }

@@ -96,12 +96,14 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
     val measurer = rememberTextMeasurer()
     val scheme = MaterialTheme.colorScheme
     val heat = remember(layout, view.heat, view.air) { if (view.heat) data.heat(layout, view.air) else null }
+    // Da dietro in avanti, così le figure davanti coprono quelle dietro. Non cambia con zoom e spostamento.
+    val sorted = remember(layout) { layout.pieces.sortedBy { it.x + it.y + data[it.id].size } }
     var box by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     var sketch by remember { mutableStateOf<List<Int>?>(null) }
     val onNoteNow by rememberUpdatedState(onNote)
     Canvas(
         modifier.clipToBounds()
-            .semantics { contentDescription = "Base per municipio ${layout.townHall}, ${layout.pieces.size} pezzi piazzati" }
+            .semantics { contentDescription = "Base per municipio ${layout.townHall}, ${pieces(layout.pieces.size)} sulla griglia" }
             .pointerInput(editor, view) {
                 fun projection() = Projection(view.iso, Size(size.width.toFloat(), size.height.toFloat()), view.zoom, view.pan)
                 fun tile(o: Offset) = projection().tile(o).let { floor(it.x).toInt() to floor(it.y).toInt() }
@@ -229,7 +231,7 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
         }
         val target = view.reach
         val probing = view.probe == Probe.REACH && target != null
-        for (piece in layout.pieces.sortedBy { it.x + it.y + data[it.id].size }) {
+        for (piece in sorted) {
             val hidden = data.hidden(piece.id)
             if (view.look == Filter.SCOUT && hidden) continue
             val outline = piece.id != WALL && (view.look == Filter.WALLS || view.look == Filter.TRAPS && !hidden)
@@ -312,8 +314,10 @@ private fun DrawScope.grid(p: Projection, color: Color) {
 /** Croce centrale e diagonali, per allineare una base simmetrica. */
 private fun DrawScope.guides(p: Projection, color: Color) {
     val g = GRID.toFloat()
+    // Tratteggiate: gli schizzi hanno lo stesso colore e devono restare distinguibili.
+    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
     for ((a, b) in listOf((g / 2 to 0f) to (g / 2 to g), (0f to g / 2) to (g to g / 2), (0f to 0f) to (g to g), (g to 0f) to (0f to g)))
-        drawLine(color, p.at(a.first, a.second), p.at(b.first, b.second), 1.5.dp.toPx())
+        drawLine(color, p.at(a.first, a.second), p.at(b.first, b.second), 1.5.dp.toPx(), pathEffect = dash)
 }
 
 private fun DrawScope.building(p: Projection, data: BaseData, piece: Piece, image: ImageBitmap?, measurer: TextMeasurer, outline: Boolean, alpha: Float, scheme: ColorScheme) {
@@ -331,7 +335,11 @@ private fun DrawScope.building(p: Projection, data: BaseData, piece: Piece, imag
         val w = (image.width * scale).roundToInt()
         val h = (image.height * scale).roundToInt()
         drawImage(image, dstOffset = IntOffset((center.x - w / 2f).roundToInt(), (center.y - h / 2f).roundToInt()), dstSize = IntSize(w, h), alpha = alpha)
-    } else drawText(measurer, "E", center - Offset(4.dp.toPx(), 9.dp.toPx()), small(scheme.onSurface))
+    } else {
+        // Misurato a parte: dato il punto, drawText limita la larghezza al bordo e fuori dallo schermo va in errore.
+        val text = measurer.measure("E", small(scheme.onSurface))
+        drawText(text, topLeft = center - Offset(text.size.width / 2f, text.size.height / 2f), alpha = alpha)
+    }
 }
 
 private fun DrawScope.circle(p: Projection, x: Float, y: Float, radius: Float, color: Color, fill: Float) {

@@ -166,6 +166,24 @@ class BaseTest {
         assertEquals("al municipio 8 gli archi X non esistono", 1, e.townHall(8))
     }
 
+    @Test fun `scorrere i livelli del municipio in giù e in su non perde pezzi e si annulla in una volta`() {
+        val saved = mutableListOf<Layout>()
+        val bow = Piece(xbow, 5, 5)
+        val e = editor(bow, Piece(cannon, 20, 20), saved = saved)
+        e.begin()
+        for (level in 9 downTo 2) e.townHall(level)
+        assertEquals("al municipio 2 restano solo i cannoni", 1, e.townHall(2))
+        assertEquals("risalendo l'arco X torna", 0, e.townHall(10))
+        assertEquals(1, e.townHall(8))
+        e.end()
+        assertEquals(1, saved.size)
+        assertEquals(8, saved.last().townHall)
+        e.undo()
+        assertEquals(10, e.layout.townHall)
+        assertTrue(bow in e.layout.pieces)
+        assertFalse(e.canUndo)
+    }
+
     @Test fun `il recinto non supera i muri disponibili`() {
         val a = Piece(cannon, 20, 20)
         val full = Layout(2, List(data.total(Layout(2), WALL) - 5) { Piece(WALL, it % GRID, it / GRID) } + a)

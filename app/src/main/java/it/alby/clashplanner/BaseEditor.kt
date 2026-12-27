@@ -173,13 +173,14 @@ class Editor(start: Layout, val data: BaseData, private val onChange: (Layout) -
         edit(layout.copy(pieces = layout.pieces + data.ring(layout, selected).takeWhile { walls-- > 0 }))
     }
 
-    /** Restituisce quanti pezzi non esistono o sono troppi al nuovo municipio. */
+    /** Restituisce quanti pezzi non esistono o sono troppi al nuovo municipio. Dentro un gesto si parte sempre
+     *  dalla base iniziale: scorrendo i livelli in giù e poi in su i pezzi tolti tornano, e si annulla tutto in una volta. */
     fun townHall(level: Int): Int {
         cancel()
-        val size = layout.pieces.size
+        val from = before.takeIf { gesture } ?: layout
         selected = emptySet()
-        edit(data.clean(layout.copy(townHall = level)))
-        return size - layout.pieces.size
+        edit(data.clean(from.copy(townHall = level)))
+        return from.pieces.size - layout.pieces.size
     }
 
     /** Falso se le note sono già troppe: oltre il limite si perderebbero alla riapertura. */

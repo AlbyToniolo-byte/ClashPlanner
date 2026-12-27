@@ -44,7 +44,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Rapporto tra altezza e larghezza di una casella nella vista del gioco. */
-private const val TILT = 0.75f
+const val TILT = 0.75f
 private const val MARGIN = 3 // caselle di prato visibili attorno alla griglia
 private const val MAX_ZOOM = 8f
 const val SHOWN_LEGS = 15 // oltre, i numeri si coprono a vicenda
@@ -68,6 +68,8 @@ class BoardView {
     /** Posizione della truppa di prova, in caselle. */
     var dummy by mutableStateOf(Offset(-1.5f, GRID / 2f))
     var found by mutableStateOf<Int?>(null)
+    /** Pezzi letti da uno screenshot senza certezza: restano segnati finché non si toccano. */
+    var doubtful by mutableStateOf(emptySet<Piece>())
     var picture by mutableStateOf<Bitmap?>(null)
     /** Miniatura dello scenario del gioco, solo nella vista 3D: dall'alto non coincide. */
     var scenery by mutableStateOf<ImageBitmap?>(null)
@@ -286,6 +288,7 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
             building(p, data, piece, pictures[piece.id], flag, outline, if (dim) 0.25f else 1f, scheme)
             if (probing && target != null && data.distance(piece, view.dummy.x, view.dummy.y) <= target.range) drawPath(tile(p, piece.x, piece.y, data[piece.id].size), Color(0xFF3FBF5A), style = Stroke(2.dp.toPx()))
         }
+        for (piece in layout.pieces) if (piece in view.doubtful) drawPath(tile(p, piece.x, piece.y, data[piece.id].size), Color(0xFFFF8A00), style = Stroke(3.dp.toPx()))
         if (view.guides) guides(p, scheme.tertiary)
         // I raggi di trappole e Tesla in vista esploratore rivelerebbero dove sono.
         val shown = if (view.ranges) layout.pieces.filter { data[it.id].group == "defense" && (view.look != Filter.SCOUT || !data.hidden(it.id)) } else editor.selected.take(12)

@@ -41,10 +41,18 @@
             android:taskAffinity=""
             android:theme="@style/Transparent" />
         <!-- Gestisce da sé rotazione, apertura del telefono e tema chiaro o scuro, per non perdere cronologia e pezzi in mano. -->
+        <!-- singleTask: uno screenshot condiviso arriva all'editor già aperto. Con due editor l'ultimo a salvare cancellerebbe le basi dell'altro. -->
         <activity
             android:name=".BaseActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
-            android:exported="false" />
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter android:label="@string/share_base">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
         <service
             android:name=".ImportTile"
             android:exported="true"

@@ -4,7 +4,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -36,7 +35,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -50,13 +48,16 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** Editor di basi a schermo intero. Nel manifest gestisce da sé rotazione e apertura del telefono: la cronologia e i pezzi in mano non si perdono. */
 class BaseActivity : ComponentActivity() {
     private lateinit var bases: Bases
+    private var shared by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,7 +68,14 @@ class BaseActivity : ComponentActivity() {
         val names = Names(this)
         val game = GameData.load(this)
         val sceneries = Sceneries(this)
-        setContent { ClashTheme { Surface(Modifier.fillMaxSize()) { BaseScreen(bases, data, names, game, sceneries, ::finish) } } }
+        if (savedInstanceState == null) shared = intent.sharedPicture()
+        setContent { ClashTheme { Surface(Modifier.fillMaxSize()) { BaseScreen(bases, data, names, game, sceneries, shared, { shared = it }, ::finish) } } }
+    }
+
+    /** Uno screenshot condiviso mentre l'editor è già aperto: c'è un solo editor alla volta, due si sovrascriverebbero le basi. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.sharedPicture()?.let { shared = it }
     }
 
     /** Col tema gestito qui Android non ricrea l'attività: le icone di stato vanno ricolorate a mano. */
@@ -117,7 +125,7 @@ private enum class Shelf(val label: String, val groups: List<String>) {
 private val TOOLS = listOf(Tool.MOVE to R.drawable.ic_move, Tool.SELECT to R.drawable.ic_select, Tool.ERASE to R.drawable.ic_eraser, Tool.NOTE to R.drawable.ic_note, Tool.SKETCH to R.drawable.ic_sketch)
 
 @Composable
-fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, sceneries: Sceneries, onClose: () -> Unit) {
+fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, sceneries: Sceneries, shared: Uri?, onShared: (Uri?) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val open = bases.open
     var reload by remember { mutableIntStateOf(0) } // una versione ripristinata riapre l'editor sulla stessa base
@@ -151,11 +159,43 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
         delay(80) // mentre si trascina il punto di partenza si calcola solo quando rallenta
         value = withContext(Dispatchers.Default) { data.trace(layout, view.walker, view.dummy.x, view.dummy.y) }
     }
+    // Lo screenshot vale solo per la base che ricalca: aprendone un'altra si toglie.
+    var traced by remember { mutableLongStateOf(0) }
+    LaunchedEffect(open.id) { if (view.picture != null && traced != open.id) view.untrace() }
+    LaunchedEffect(editor.selected) { view.doubtful -= editor.selected }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching { picture(context, uri) }.onSuccess { view.picture = it; view.aligning = true; view.iso = true; view.pictureAt = Offset.Zero; view.pictureWidth = GRID * 2f }
+        runCatching { picture(context, uri) }.onSuccess { view.trace(it); traced = open.id }
             .onFailure { say("Immagine non leggibile") }
     }
+    val pickBase = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) onShared(uri) }
+    var reading by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(shared) {
+        val uri = shared ?: return@LaunchedEffect
+        reading = 0f
+        runCatching {
+            withContext(Dispatchers.Default) {
+                val image = picture(context, uri)
+                image to data.recognize(context, game, image) { ensureActive(); reading = maxOf(reading, it) }
+            }
+        }.onSuccess { (image, read) ->
+            editor.cancel()
+            bases.add("Da screenshot", read?.layout ?: Layout(bases.townHall))
+            traced = bases.open.id
+            if (read != null) {
+                view.lay(image, read)
+                say("Letti ${pieces(read.layout.pieces.size)}. Controlla quelli bordati in arancione e ciò che manca")
+            } else {
+                view.trace(image)
+                say("Non riconosco la base da sola: allinea lo screenshot e ricalcala")
+            }
+        }.onFailure { if (it is CancellationException) throw it else say("Immagine non leggibile") }
+        onShared(null)
+    }
+    if (shared != null) AlertDialog(
+        {}, { TextButton({ onShared(null) }) { Text("Annulla") } }, title = { Text("Leggo la base", style = MaterialTheme.typography.titleLarge) },
+        text = { Column { LinearProgressIndicator({ reading }, Modifier.fillMaxWidth().padding(vertical = 8.dp)); Soft("Tutto sul telefono, lo screenshot non viene inviato.") } },
+    )
     // L'allineamento si salva quando si finisce, non a ogni movimento delle dita.
     val endFit: () -> Unit = { view.fitting = false; scenery?.let { sceneries.saveFit(it, view.fit) } }
     BackHandler(view.fitting) { endFit() }
@@ -165,6 +205,7 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
     val commands = listOf(
         "Le mie basi" to { sheet = Sheet.BASES },
         "Nuova base" to { bases.add("") },
+        "Base da uno screenshot" to { pickBase.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         "Rinomina" to { sheet = Sheet.NAME },
         "Municipio" to { sheet = Sheet.TOWN_HALL },
         "Versioni" to { sheet = Sheet.VERSIONS },
@@ -252,7 +293,7 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
         Sheet.VIEWS -> Views(editor, view, scenery, names, close, onFind = { sheet = Sheet.FIND }, onScenery = { sheet = Sheet.SCENERY }, onFit = { on ->
             if (on) { view.aligning = false; view.iso = true; view.fitting = true; close() } else endFit()
         }) {
-            if (view.picture == null) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else { view.picture = null; view.aligning = false }
+            if (view.picture == null) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else view.untrace()
         }
         Sheet.SCENERY -> SceneryPicker(sceneries, scenery, close) { scenery = it; sceneries.chosen = it; view.iso = true; close() }
     }
@@ -274,10 +315,6 @@ private fun copied(context: Context) = context.getSystemService(ClipboardManager
 private fun share(context: Context, name: String, layout: Layout) {
     val text = "$name, municipio ${layout.townHall}. In Clash Planner apri Editor basi, poi Menu, «Apri una base ricevuta» e incolla:\n${layout.toCode()}"
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Invia la base"))
-}
-
-private fun picture(context: Context, uri: Uri) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
-    decoder.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 2048))
 }
 
 @Composable
@@ -322,6 +359,7 @@ private fun Hint(editor: Editor, view: BoardView, legs: List<Leg>) {
         editor.locked -> "Base bloccata: si guarda e basta"
         view.heat -> "Danno al secondo massimo: ${NUMBER.format(remember(layout, view.air) { data.heat(layout, view.air).max() })}. Senza eroi, castello e Torre degli incantesimi"
         chosen > 0 -> "${pieces(chosen)} ${if (chosen == 1) "scelto" else "scelti"}: trascina o usa i comandi a destra"
+        view.doubtful.isNotEmpty() -> "${pieces(view.doubtful.size)} da controllare, col bordo arancione: tocca quelli giusti, sposta o togli gli altri"
         else -> editor.tool.hint
     }
     Text(text, Modifier.padding(4.dp, 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)

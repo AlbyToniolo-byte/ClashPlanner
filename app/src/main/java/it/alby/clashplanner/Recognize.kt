@@ -1,0 +1,509 @@
+package it.alby.clashplanner
+
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.stream.IntStream
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** Immagine ARGB senza classi Android: così il riconoscimento si prova anche sul PC. */
+class Raster(val width: Int, val height: Int, val argb: IntArray)
+
+/** Figura di un edificio. [townHall] è il primo municipio che consente quel livello. [image] la legge al momento: tenerle tutte aperte occuperebbe oltre 100 MB. */
+class Sprite(val id: Int, val level: Int, val townHall: Int, val image: () -> Raster?)
+
+/** Base letta da uno screenshot. [doubtful] sono i pezzi da ricontrollare; [tile] è la larghezza di una casella e [x], [y] il vertice in alto della griglia, in pixel dello screenshot. */
+class Reading(val layout: Layout, val doubtful: Set<Piece>, val tile: Float, val x: Float, val y: Float)
+
+/** Pixel per casella nelle icone: è la stessa per tutte, quindi basta provarle a una scala sola. */
+private const val ICON_TILE = 56.3f
+private const val HALF = 12 // pixel per casella nella ricerca veloce
+private const val FULL = 24 // pixel per casella nella verifica
+private const val SPAN = 72 // caselle esaminate: più della griglia, perché all'inizio non si sa dove cominci
+private const val FLOOR = 0.35f // contrasto minimo preteso dallo screenshot: sul prato uniforme ogni figura somiglierebbe a tutto
+private const val SURE = 0.6f
+
+/**
+ * Dove cade il piede dell'edificio rispetto al riquadro della figura, in mezze caselle: scarto in orizzontale dal centro e in verticale
+ * dal fondo. Misurate su schermate del gioco, contro il bordo luminoso che appare attorno agli edifici.
+ */
+internal val ANCHORS = mapOf(
+    1000000 to (0.12f to -1f), 1000001 to (0.25f to -0.33f), 1000002 to (0.12f to -1.44f), 1000003 to (0.12f to -0.67f), 1000004 to (0.12f to -0.95f),
+    1000005 to (0.12f to -0.89f), 1000006 to (0.12f to -0.89f), 1000007 to (0f to -0.78f), 1000011 to (0.17f to -1.2f), 1000012 to (0.35f to -1.55f),
+    1000013 to (0.12f to -0.89f), 1000014 to (0.12f to -0.5f), 1000015 to (0.17f to -0.44f), 1000019 to (0.12f to -0.67f), 1000020 to (0.12f to -0.56f),
+    1000021 to (0.12f to -0.78f), 1000023 to (0.3f to -0.56f), 1000024 to (0.12f to -1f), 1000026 to (-0.13f to -0.78f), 1000027 to (-0.13f to -0.67f),
+    1000028 to (0.12f to -0.5f), 1000029 to (0.12f to -1.1f), 1000032 to (0.12f to -1.56f), 1000059 to (-0.62f to -1.22f), 1000064 to (0.29f to -0.56f),
+    1000068 to (0f to -1.44f), 1000070 to (-0.45f to -1f), 1000071 to (0.46f to -1.44f), 1000072 to (0.12f to -0.11f), 1000077 to (0.12f to -0.33f),
+    1000079 to (0.12f to -1f), 1000084 to (0.12f to -0.67f), 1000085 to (0.17f to -1f), 1000086 to (0.12f to -0.89f), 1000089 to (0.12f to -0.67f),
+    1000093 to (0.12f to -1.44f), 1000102 to (0.12f to -0.67f), 1000105 to (0.12f to -0.67f), 1000106 to (0.12f to -0.33f), 1000107 to (-0.13f to -1f),
+    12000002 to (0.17f to -0.89f), 12000005 to (0.25f to -0.22f), 12000006 to (0.17f to 0f), 12000016 to (0.21f to -0.22f), 12000020 to (0.08f to -0.56f),
+)
+private val ANCHOR = 0.12f to -0.8f
+
+/** Edifici presenti in ogni villaggio e ben riconoscibili: bastano loro per trovare la griglia. */
+private val LANDMARKS = setOf(1000002, 1000003, 1000004, 1000005, 1000012)
+
+/** Colori da 0 a 1, un vettore per canale. */
+private class Pixels(val width: Int, val height: Int) {
+    val r = FloatArray(width * height)
+    val g = FloatArray(width * height)
+    val b = FloatArray(width * height)
+}
+
+/** Punti opachi di una figura già rimpicciolita, con i colori tolti della media. */
+private class Template(val width: Int, val height: Int, val x: IntArray, val y: IntArray, val r: FloatArray, val g: FloatArray, val b: FloatArray, val mean: FloatArray, val power: Float)
+
+private fun parallel(n: Int, run: (Int) -> Unit) = IntStream.range(0, n).parallel().forEach(run)
+private inline fun <T> Iterable<T>.sumFloat(of: (T) -> Float): Float { var s = 0f; for (v in this) s += of(v); return s }
+
+/** Ritaglia i bordi trasparenti e rimpicciolisce a [tile] pixel per casella facendo la media dei pixel coperti; tiene un punto ogni [step]. */
+private fun template(image: Raster, tile: Int, step: Int): Template? {
+    var x0 = image.width
+    var y0 = image.height
+    var x1 = -1
+    var y1 = -1
+    for (y in 0 until image.height) for (x in 0 until image.width) if (image.argb[y * image.width + x] ushr 24 > 128) {
+        x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
+    }
+    if (x1 < 0) return null
+    val scale = ICON_TILE / tile
+    val w = ((x1 - x0 + 1) / scale).roundToInt().coerceAtLeast(2)
+    val h = ((y1 - y0 + 1) / scale).roundToInt().coerceAtLeast(2)
+    val xs = ArrayList<Int>()
+    val ys = ArrayList<Int>()
+    val colors = ArrayList<FloatArray>()
+    for (y in 0 until h) for (x in 0 until w) {
+        if ((x + y * 2) % step != 0) continue
+        var a = 0f; var r = 0f; var g = 0f; var b = 0f; var n = 0
+        for (sy in (y0 + y * scale).toInt()..minOf(y1, (y0 + (y + 1) * scale).toInt())) for (sx in (x0 + x * scale).toInt()..minOf(x1, (x0 + (x + 1) * scale).toInt())) {
+            val p = image.argb[sy * image.width + sx]
+            val k = (p ushr 24) / 255f
+            a += k; r += k * (p shr 16 and 255); g += k * (p shr 8 and 255); b += k * (p and 255); n++
+        }
+        if (n > 0 && a / n > 0.6f) { xs += x; ys += y; colors += floatArrayOf(r / a / 255, g / a / 255, b / a / 255) }
+    }
+    if (colors.size < 12) return null
+    val mean = FloatArray(3) { c -> colors.sumFloat { it[c] } / colors.size }
+    val z = List(3) { c -> FloatArray(colors.size) { colors[it][c] - mean[c] } }
+    return Template(w, h, xs.toIntArray(), ys.toIntArray(), z[0], z[1], z[2], mean, z.sumFloat { v -> v.asIterable().sumFloat { it * it } })
+}
+
+/** Somiglianza tra la figura e lo screenshot in quel punto: 1 se uguali. Contano sia il disegno sia i colori. */
+private fun Pixels.match(t: Template, x: Int, y: Int): Float {
+    if (x < 0 || y < 0 || x + t.width > width || y + t.height > height) return -1f
+    var sr = 0f; var sg = 0f; var sb = 0f; var square = 0f; var dot = 0f
+    for (i in t.x.indices) {
+        val p = (y + t.y[i]) * width + x + t.x[i]
+        val pr = r[p]; val pg = g[p]; val pb = b[p]
+        sr += pr; sg += pg; sb += pb
+        square += pr * pr + pg * pg + pb * pb
+        dot += pr * t.r[i] + pg * t.g[i] + pb * t.b[i]
+    }
+    val n = t.x.size
+    val power = square - (sr * sr + sg * sg + sb * sb) / n
+    val dr = sr / n - t.mean[0]; val dg = sg / n - t.mean[1]; val db = sb / n - t.mean[2]
+    return dot / sqrt(maxOf(power, FLOOR * t.power) * t.power) - 0.6f * sqrt(dr * dr + dg * dg + db * db)
+}
+
+/** Ridisegna [image] in modo che [tile] pixel diventino [unit] e che il punto ([x0], [y0]) cada nell'angolo, con la media dei pixel coperti. */
+private fun resample(image: Raster, tile: Float, unit: Int, x0: Float, y0: Float, w: Int, h: Int): Pixels {
+    val k = tile / unit
+    val out = Pixels(w, h)
+    val taps = maxOf(1, (k * 1.5f).roundToInt())
+    parallel(h) { y ->
+        for (x in 0 until w) {
+            var r = 0f; var g = 0f; var b = 0f; var n = 0
+            for (j in 0 until taps) for (i in 0 until taps) {
+                val fx = x0 + (x + (i + 0.5f) / taps) * k - 0.5f
+                val fy = y0 + (y + (j + 0.5f) / taps) * k - 0.5f
+                val ix = fx.toInt(); val iy = fy.toInt()
+                if (fx < 0 || fy < 0 || ix + 1 >= image.width || iy + 1 >= image.height) continue
+                val at = iy * image.width + ix
+                val ax = fx - ix; val ay = fy - iy
+                val k00 = (1 - ax) * (1 - ay); val k10 = ax * (1 - ay); val k01 = (1 - ax) * ay; val k11 = ax * ay
+                val p = image.argb[at]; val q = image.argb[at + 1]; val s = image.argb[at + image.width]; val t = image.argb[at + image.width + 1]
+                r += k00 * (p shr 16 and 255) + k10 * (q shr 16 and 255) + k01 * (s shr 16 and 255) + k11 * (t shr 16 and 255)
+                g += k00 * (p shr 8 and 255) + k10 * (q shr 8 and 255) + k01 * (s shr 8 and 255) + k11 * (t shr 8 and 255)
+                b += k00 * (p and 255) + k10 * (q and 255) + k01 * (s and 255) + k11 * (t and 255)
+                n++
+            }
+            if (n > 0) { val at = y * w + x; out.r[at] = r / n / 255; out.g[at] = g / n / 255; out.b[at] = b / n / 255 }
+        }
+    }
+    return out
+}
+
+/** Media mobile su un quadrato di lato 2[k]+1. */
+private fun blur(a: FloatArray, w: Int, h: Int, k: Int): FloatArray {
+    val mid = FloatArray(w * h)
+    val out = FloatArray(w * h)
+    parallel(h) { y ->
+        var sum = 0f
+        for (x in -k..k) sum += a[y * w + x.coerceIn(0, w - 1)]
+        for (x in 0 until w) { mid[y * w + x] = sum / (2 * k + 1); sum += a[y * w + minOf(x + k + 1, w - 1)] - a[y * w + maxOf(x - k, 0)] }
+    }
+    parallel(w) { x ->
+        var sum = 0f
+        for (y in -k..k) sum += mid[y.coerceIn(0, h - 1) * w + x]
+        for (y in 0 until h) { out[y * w + x] = sum / (2 * k + 1); sum += mid[minOf(y + k + 1, h - 1) * w + x] - mid[maxOf(y - k, 0) * w + x] }
+    }
+    return out
+}
+
+/**
+ * Larghezze di casella possibili. Muri, prato e file di edifici si ripetono a ogni casella lungo i due assi della
+ * griglia: sommando i pixel lungo ciascun asse restano due segnali, e il loro periodo è la casella.
+ */
+private fun periods(image: Raster): List<Float> {
+    val w = image.width
+    val h = image.height
+    val light = FloatArray(w * h) { image.argb[it].let { p -> ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3f } }
+    val base = blur(light, w, h, 3)
+    val edge = FloatArray(w * h) { light[it] - base[it] }
+    val power = blur(FloatArray(w * h) { edge[it] * edge[it] }, w, h, 12)
+    val rows = List(2) { FloatArray((w + h / 0.75f).toInt() + 2) }
+    for (y in 0 until h) for (x in 0 until w) {
+        // Solo la parte centrale: ai bordi ci sono pulsanti e scenario.
+        val d = hypot((x - w / 2f) / 1.33f, y - h / 2f) / (h * 0.42f)
+        if (d >= 1) continue
+        val fade = cos(PI.toFloat() * d / 2)
+        val v = (edge[y * w + x] / (sqrt(maxOf(power[y * w + x], 0f)) + 3)).coerceIn(-2f, 2f) * fade * fade
+        rows[0][(x + y / 0.75f).toInt()] += v
+        rows[1][(x + (h - y) / 0.75f).toInt()] += v
+    }
+    val from = 12f
+    val step = 0.02f
+    val n = 2400
+    fun strength(harmonic: Int): FloatArray {
+        val out = FloatArray(n)
+        parallel(n) { i ->
+            val f = 2 * PI * harmonic / (from + i * step)
+            val cr = cos(f); val ci = sin(f)
+            var all = 1.0
+            for (row in rows) {
+                // Rotazione ripetuta invece di seno e coseno per ogni punto: è lo stesso conto, molto più rapido.
+                var ar = 1.0; var ai = 0.0; var re = 0.0; var im = 0.0
+                for (v in row) { re += v * ar; im += v * ai; val t = ar * cr - ai * ci; ai = ar * ci + ai * cr; ar = t }
+                all *= hypot(re, im)
+            }
+            out[i] = sqrt(all).toFloat()
+        }
+        val near = blur(out, n, 1, 75)
+        return FloatArray(n) { out[it] / (near[it] + 1e-6f) }
+    }
+    val one = strength(1)
+    val two = strength(2)
+    val sum = FloatArray(n) { one[it] + two[it] }
+    val peaks = List(8) {
+        val i = sum.indices.maxBy { j -> sum[j] }
+        for (j in maxOf(0, i - 30)..minOf(n - 1, i + 30)) sum[j] = 0f
+        from + i * step
+    }
+    // Il picco più alto può essere mezza casella: si prova anche il doppio.
+    return (peaks + peaks.take(3).map { it * 2 }).filter { it in 14f..70f }.fold(emptyList()) { out, p -> if (out.any { abs(it - p) < p * 0.012f }) out else out + p }
+}
+
+/** Passo e vertice della griglia, a meno di un numero intero di caselle. [trust] dice di quanto i voti concordi superano il caso. [centerX] e [centerY] dicono in quale casella sta il centro degli edifici. */
+private class Lattice(val tile: Float, val x: Float, val y: Float, val trust: Float, val centerX: Float, val centerY: Float)
+
+/** Cerca i punti di riferimento a una data scala: ognuno vota per la posizione della griglia. */
+private fun lattice(image: Raster, tile: Float, marks: List<Pair<Sprite, Template>>, size: (Int) -> Int): Lattice? {
+    class Vote(val score: Float, val x: Float, val y: Float, val size: Int)
+    val k = tile / HALF
+    val pixels = resample(image, tile, HALF, 0f, 0f, (image.width / k).toInt(), (image.height / k).toInt())
+    val votes = arrayOfNulls<List<Vote>>(marks.size)
+    parallel(marks.size) { i ->
+        val (sprite, t) = marks[i]
+        val best = ArrayList<Triple<Float, Int, Int>>()
+        for (y in 0 until pixels.height - t.height step 2) for (x in 0 until pixels.width - t.width step 2) {
+            if (pixels.match(t, x, y) < 0.42f) continue
+            var top = Triple(-1f, 0, 0)
+            for (dy in -1..1) for (dx in -1..1) pixels.match(t, x + dx, y + dy).let { if (it > top.first) top = Triple(it, x + dx, y + dy) }
+            if (top.first < 0.58f) continue
+            val near = best.indexOfFirst { abs(it.second - top.second) < 12 && abs(it.third - top.third) < 9 }
+            if (near < 0) best += top else if (best[near].first < top.first) best[near] = top
+        }
+        val (ax, ay) = ANCHORS[sprite.id] ?: ANCHOR
+        // Angolo basso del piede, in caselle: la parte intera dipende dalla base, quella decimale solo dalla griglia.
+        votes[i] = best.map { (score, x, y) ->
+            val px = (x + t.width / 2f) / (HALF / 2f) - ax
+            val py = (y + t.height) / (HALF * 0.375f) - ay
+            Vote(score, (px + py) / 2, (py - px) / 2, size(sprite.id))
+        }
+    }
+    fun off(a: Float, b: Float) = (a - b).let { it - Math.round(it) }
+    // Una base ha edifici di municipi vicini: ogni fascia vota da sola, altrimenti le figure dei livelli estranei aggiungono solo rumore.
+    return marks.indices.groupBy { minOf(marks[it].first.townHall / 5, 2) }.values.mapNotNull { tier ->
+        // Lo stesso edificio risponde a più livelli: conta una volta sola, col migliore.
+        val all = tier.flatMap { votes[it].orEmpty() }.sortedByDescending { it.score }.fold(mutableListOf<Vote>()) { out, v -> if (out.none { abs(it.x - v.x) < 1.5f && abs(it.y - v.y) < 1.5f }) out += v; out }
+        if (all.size < 3) return@mapNotNull null
+        fun group(c: Vote) = all.filter { abs(off(it.x, c.x)) < 0.22f && abs(off(it.y, c.y)) < 0.22f }
+        val center = all.maxBy { c -> group(c).sumFloat { it.score } }
+        val group = group(center)
+        val weight = group.sumFloat { it.score }
+        val fx = center.x + group.sumFloat { off(it.x, center.x) * it.score } / weight
+        val fy = center.y + group.sumFloat { off(it.y, center.y) * it.score } / weight
+        val chance = 0.19f * all.size // parte dei voti che cadrebbe comunque in quel riquadro
+        // Al centro la mediana e non gli estremi: un solo voto sbagliato in mezzo allo scenario li sposterebbe.
+        fun middle(v: List<Float>) = v.sorted()[v.size / 2]
+        Lattice(tile, (fx - fy) * tile / 2, (fx + fy) * tile * 0.375f, (weight - chance) / sqrt(chance + 0.5f), middle(group.map { it.x - it.size / 2f - fx }), middle(group.map { it.y - it.size / 2f - fy }))
+    }.maxByOrNull { it.trust }
+}
+
+/** Legge una base da uno screenshot del villaggio. Null se non si trova la griglia. [progress] va da 0 a 1 e arriva da più thread: se lancia un'eccezione la lettura si ferma. */
+fun BaseData.recognize(image: Raster, sprites: List<Sprite>, log: (String) -> Unit = {}, progress: (Float) -> Unit = {}): Reading? {
+    class Hit(val score: Float, val sprite: Sprite, val x: Int, val y: Int)
+    val quick = arrayOfNulls<Template>(sprites.size)
+    val half = arrayOfNulls<Template>(sprites.size)
+    val full = arrayOfNulls<Template>(sprites.size)
+    val mark = arrayOfNulls<Template>(sprites.size)
+    parallel(sprites.size) { i ->
+        val picture = sprites[i].image() ?: return@parallel
+        half[i] = template(picture, HALF, 1)
+        quick[i] = template(picture, HALF, 5) ?: half[i]
+        full[i] = template(picture, FULL, 2)
+        if (sprites[i].id in LANDMARKS) mark[i] = template(picture, HALF, 3)
+    }
+    fun size(id: Int) = this[id].size
+    // Prima le caselle grandi: la ricerca costa quattro volte meno a ogni raddoppio.
+    val scales = periods(image).sortedDescending()
+    log("passi $scales")
+    progress(0.1f)
+    val marks = sprites.indices.mapNotNull { i -> mark[i]?.let { sprites[i] to it } }
+    var best: Lattice? = null
+    for ((i, scale) in scales.withIndex()) {
+        val l = lattice(image, scale, marks, ::size)
+        log("$scale fiducia ${l?.trust}")
+        progress(0.1f + 0.4f * (i + 1) / scales.size)
+        if (l != null && l.trust > (best?.trust ?: 0f)) best = l
+        if ((best?.trust ?: 0f) > 4f) break // alle scale sbagliate non supera 2
+    }
+    val found = best ?: return null
+    if (found.trust < 2f) return null
+
+    // La griglia esaminata è più grande di quella vera e centrata sugli edifici; i vertici cadono su pixel interi.
+    val ox = Math.round(found.centerX) - SPAN / 2
+    val oy = Math.round(found.centerY) - SPAN / 2
+    val left = SPAN / 2 + 2
+    val top = 6
+    fun grid(unit: Int) = resample(
+        image, found.tile, unit, found.x + (ox - oy) * found.tile / 2 - left * found.tile, found.y + (ox + oy) * found.tile * 0.375f - top * found.tile * 0.75f,
+        2 * left * unit, ((SPAN + top + 2) * unit * 0.75f).toInt(),
+    )
+    val small = grid(HALF)
+    val large = grid(FULL)
+    val hits = arrayOfNulls<List<Hit>>(sprites.size)
+    val done = AtomicInteger()
+    parallel(sprites.size) { i ->
+        val s = sprites[i]
+        val a = quick[i]; val b = half[i]; val c = full[i]
+        if (s.id == WALL || a == null || b == null || c == null) return@parallel
+        val n = size(s.id)
+        val (ax, ay) = ANCHORS[s.id] ?: ANCHOR
+        val slack = if (s.id in ANCHORS) 2 else 4
+        // Il municipio c'è sempre ma spesso sta sotto insegne e decorazioni: di lui si tiene anche una somiglianza debole.
+        val low = if (s.id == TOWN_HALL) 0.25f else 0f
+        val list = ArrayList<Hit>()
+        fun atX(unit: Int, x: Int, y: Int, t: Template) = ((left + (x - y + ax) / 2f) * unit - t.width / 2f).roundToInt()
+        fun atY(unit: Int, x: Int, y: Int, t: Template) = ((top + (x + y + 2 * n + ay) / 2f) * unit * 0.75f - t.height).roundToInt()
+        for (y in 0..SPAN - n) for (x in 0..SPAN - n) {
+            val hx = atX(HALF, x, y, b); val hy = atY(HALF, x, y, b)
+            // Prima pochi punti, poi tutti, poi a piena risoluzione: quasi ogni posizione si scarta al primo passo.
+            var best = -1f
+            for (dy in -slack..slack step 2) best = maxOf(best, small.match(a, hx, hy + dy))
+            if (best < 0.25f - low) continue
+            best = -1f
+            for (dy in -slack..slack) for (dx in -1..1) best = maxOf(best, small.match(b, hx + dx, hy + dy))
+            if (best < 0.4f - low) continue
+            val fx = atX(FULL, x, y, c); val fy = atY(FULL, x, y, c)
+            best = -1f
+            for (dy in 1 - slack * 2 until slack * 2) for (dx in -2..2) best = maxOf(best, large.match(c, fx + dx, fy + dy))
+            if (best > 0.5f - low) list += Hit(best, s, x, y)
+        }
+        hits[i] = list
+        progress(0.5f + 0.4f * done.incrementAndGet() / sprites.size)
+    }
+    progress(0.9f)
+    val all = hits.flatMap { it.orEmpty() }.sortedByDescending { it.score }
+    // Il municipio più basso che possiede tutto ciò che si riconosce con certezza.
+    val level = all.filter { it.score > 0.78f && this[it.sprite.id].group != "trap" }
+        .maxOfOrNull { h -> maxOf(h.sprite.townHall, this[h.sprite.id].counts.indexOfFirst { it > 0 } + 1) }?.coerceIn(townHalls) ?: townHalls.last
+    log("municipio $level")
+
+    val taken = BooleanArray(SPAN * SPAN)
+    /** Assegna i pezzi dal più somigliante, senza sovrapporli e senza superare quelli che il municipio consente. */
+    fun assign(xs: IntRange, ys: IntRange): List<Hit> {
+        taken.fill(false)
+        val count = HashMap<Int, Int>()
+        val kept = ArrayList<Hit>()
+        fun place(h: Hit): Boolean {
+            val b = this[h.sprite.id]
+            val cells = List(b.size * b.size) { (h.y + it / b.size) * SPAN + h.x + it % b.size }
+            if (h.x !in xs || h.y !in ys || h.x + b.size - 1 !in xs || h.y + b.size - 1 !in ys || (count[h.sprite.id] ?: 0) >= b.counts[level - 1] || cells.any { taken[it] }) return false
+            for (c in cells) taken[c] = true
+            count.merge(h.sprite.id, 1, Int::plus)
+            kept += h
+            return true
+        }
+        for (h in all) {
+            val b = this[h.sprite.id]
+            // Le figure di livelli molto più bassi sono semplici e somigliano a troppe cose, come le trappole di una casella: si credono solo se quasi uguali.
+            val least = when { h.sprite.townHall < level - 5 -> 0.72f; b.group == "trap" -> if (b.size == 1) 0.75f else SURE; else -> 0.5f }
+            if (h.score >= least) place(h)
+        }
+        if (TOWN_HALL !in count) all.firstOrNull { it.sprite.id == TOWN_HALL && place(it) }
+        return kept
+    }
+    // Prima dovunque, per capire dove finisce la griglia; poi solo lì dentro.
+    val loose = assign(0 until SPAN, 0 until SPAN).filter { it.score > SURE && this[it.sprite.id].group != "trap" }
+    if (loose.isEmpty()) return null
+    val ground = Ground(large, left, top, taken)
+    val spanX = loose.minOf { it.x } to loose.maxOf { it.x + size(it.sprite.id) }
+    val spanY = loose.minOf { it.y } to loose.maxOf { it.y + size(it.sprite.id) }
+    val gx = ground.border(true, spanY, loose.map { Triple(it.x, size(it.sprite.id), it.score) })
+    val gy = ground.border(false, spanX, loose.map { Triple(it.y, size(it.sprite.id), it.score) })
+    log("finestra $gx $gy, pezzi $spanX $spanY")
+    val kept = assign(gx until gx + GRID, gy until gy + GRID)
+    val walls = ground.walls(gx, gy)
+    val pieces = kept.map { Piece(it.sprite.id, it.x - gx, it.y - gy) to it.score }
+    for ((p, score) in pieces) log("${(score * 100).roundToInt()} ${p.id} ${p.x} ${p.y}")
+    val layout = clean(Layout(level, pieces.map { it.first } + walls.map { Piece(WALL, it % SPAN - gx, it / SPAN - gy) }))
+    val vx = ox + gx
+    val vy = oy + gy
+    return Reading(layout, pieces.filter { it.second < SURE }.map { it.first }.toSet() intersect layout.pieces.toSet(), found.tile, found.x + (vx - vy) * found.tile / 2, found.y + (vx + vy) * found.tile * 0.375f)
+}
+
+/** Il terreno casella per casella: serve per i muri, che cambiano forma a seconda dei vicini, e per il bordo della zona edificabile. */
+private class Ground(private val pixels: Pixels, left: Int, top: Int, private val taken: BooleanArray) {
+    private val n = SPAN * SPAN
+    // Rombo della casella, un po' più alto perché il muro sporge, e la sua parte centrale.
+    private val area = (0 until FULL * FULL).filter { abs(it % FULL - 11.5f) / 13 + abs(it / FULL - 12f) / 17 < 1 }
+    private val core = (0 until FULL * FULL).filter { abs(it % FULL - 11.5f) / 8 + abs(it / FULL - 12f) / 8 < 1 }
+    private val visible = BooleanArray(n)
+    /** Disegno della casella, senza la media e a norma 1. */
+    private val patch = Array(n) { FloatArray(area.size * 3) }
+    private val mean = Array(n) { FloatArray(3) }
+    private val contrast = FloatArray(n)
+    private val center = Array(n) { FloatArray(3) }
+    private val centerContrast = FloatArray(n)
+    private val palette = Array(n) { FloatArray(512) }
+
+    init {
+        val planes = listOf(pixels.r, pixels.g, pixels.b)
+        parallel(n) { t ->
+            val x = t % SPAN
+            val y = t / SPAN
+            val px = ((left + (x - y) / 2f) * FULL - 12).roundToInt()
+            val py = ((top + (x + y + 2) / 2f) * FULL * 0.75f - 25).roundToInt()
+            if (px < 0 || py < 0 || px + FULL > pixels.width || py + FULL > pixels.height) return@parallel
+            fun at(i: Int, c: Int) = planes[c][(py + i / FULL) * pixels.width + px + i % FULL]
+            var power = 0f
+            for (c in 0..2) {
+                val m = area.sumFloat { at(it, c) } / area.size
+                val v = area.sumFloat { (at(it, c) - m).let { d -> d * d } }
+                val k = core.sumFloat { at(it, c) } / core.size
+                mean[t][c] = m
+                center[t][c] = k
+                power += v
+                contrast[t] += sqrt(v / area.size) / 3
+                centerContrast[t] += sqrt(core.sumFloat { (at(it, c) - k).let { d -> d * d } } / core.size) / 3
+                for (i in area.indices) patch[t][i * 3 + c] = at(area[i], c) - m
+            }
+            visible[t] = mean[t].sum() > 0.01f
+            val norm = maxOf(sqrt(power), 0.6f)
+            for (i in patch[t].indices) patch[t][i] /= norm
+            // Colori in 512 classi, sfumati sulle vicine: due viola quasi uguali devono somigliarsi.
+            for (i in core) {
+                val q = IntArray(3) { c -> (at(i, c) * 8).toInt().coerceIn(0, 7) }
+                for (a in -1..1) for (b in -1..1) for (c in -1..1) if (q[0] + a in 0..7 && q[1] + b in 0..7 && q[2] + c in 0..7)
+                    palette[t][(q[0] + a) * 64 + (q[1] + b) * 8 + q[2] + c] += 1f / (1 shl (3 + abs(a) + abs(b) + abs(c)))
+            }
+            val total = palette[t].sum()
+            for (i in palette[t].indices) palette[t][i] /= total
+        }
+    }
+
+    private fun apart(a: FloatArray, b: FloatArray): Float { val r = a[0] - b[0]; val g = a[1] - b[1]; val c = a[2] - b[2]; return sqrt(r * r + g * g + c * c) }
+    private fun like(a: Int, b: Int): Float { val p = patch[a]; val q = patch[b]; var s = 0f; for (i in p.indices) s += p[i] * q[i]; return s - apart(mean[a], mean[b]) }
+    private fun shared(a: FloatArray, b: FloatArray): Float { var s = 0f; for (i in a.indices) s += minOf(a[i], b[i]); return s }
+    private fun average(tiles: List<Int>) = FloatArray(512) { i -> tiles.sumFloat { palette[it][i] } / tiles.size }
+
+    /**
+     * I tratti dritti di muro sono la stessa figura ripetuta decine di volte in fila: si riconoscono da questo, a qualsiasi livello.
+     * Pilastri e angoli si aggiungono dopo, perché hanno gli stessi colori e stanno attaccati ai tratti.
+     */
+    fun walls(gx: Int, gy: Int): List<Int> {
+        val free = BooleanArray(n) { !taken[it] && visible[it] && it % SPAN in gx until gx + GRID && it / SPAN in gy until gy + GRID }
+        val tiles = (0 until n).filter { free[it] }
+        if (tiles.size < 50) return emptyList()
+        val calm = tiles.map { contrast[it] }.sorted()[tiles.size * 35 / 100]
+        val flat = tiles.filter { contrast[it] <= calm }
+        val grass = average(flat)
+        val floor = FloatArray(3) { c -> flat.map { center[it][c] }.sorted()[flat.size / 2] }
+        val stands = FloatArray(n) { apart(center[it], floor) + centerContrast[it] }
+        val lively = tiles.filter { contrast[it] > 0.06f }
+        val same = arrayOfNulls<BooleanArray>(n)
+        parallel(lively.size) { i -> val s = BooleanArray(n); for (o in lively) s[o] = like(lively[i], o) > 0.71f; same[lively[i]] = s }
+        fun rows(s: BooleanArray, step: Int) = lively.count { s[it] && it + step < n && s[it + step] }
+        val lean = IntArray(n)
+        for (t in lively) lean[t] = rows(same[t]!!, 1) - rows(same[t]!!, SPAN)
+        // Le caselle accanto a un muro si ripetono anche loro, ma al centro hanno il prato: per questo conta quanto il centro si stacca.
+        val models = listOf(1, -1).map { side -> lively.maxByOrNull { side * lean[it] * stands[it] }?.takeIf { side * lean[it] >= 5 }?.let { t -> lively.filter { same[t]!![it] } }.orEmpty() }
+        val along = List(2) { BooleanArray(n) }
+        parallel(lively.size) { i ->
+            val t = lively[i]
+            val (a, b) = models.map { m -> if (m.isEmpty()) -1f else m.map { like(t, it) }.sortedDescending().take(5).average().toFloat() }
+            if (maxOf(a, b) > 0.62f) along[if (a >= b) 0 else 1][t] = true
+        }
+        val (row, column) = along
+        val examples = along.map { r -> lively.filter { r[it] } }.filter { it.isNotEmpty() }.map(::average)
+        if (examples.isEmpty()) return emptyList()
+        val colors = FloatArray(512) { i -> examples.sumFloat { it[i] } / examples.size }
+        val tint = FloatArray(n) { if (free[it]) shared(palette[it], colors) else 0f }
+        val lawn = FloatArray(n) { if (free[it]) shared(palette[it], grass) else 0f }
+        val pillar = BooleanArray(n) { free[it] && tint[it] > 0.45f && tint[it] > lawn[it] }
+        val out = BooleanArray(n) { row[it] || column[it] }
+        fun BooleanArray.at(t: Int, dx: Int, dy: Int): Boolean { val x = t % SPAN + dx; val y = t / SPAN + dy; return x in 0 until SPAN && y in 0 until SPAN && this[y * SPAN + x] }
+        val sides = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+        for (t in lively) if (out[t] && sides.none { (dx, dy) -> out.at(t, dx, dy) || pillar.at(t, dx, dy) }) out[t] = false
+        repeat(2) {
+            val now = out.copyOf()
+            for (t in tiles) if (!now[t] && pillar[t]) {
+                val end = sides.any { (dx, dy) -> now.at(t, dx, dy) && (if (dy == 0) row else column).at(t, dx, dy) }
+                if (end || sides.count { (dx, dy) -> now.at(t, dx, dy) } >= 2) out[t] = true
+            }
+        }
+        // Tratti coperti da una figura davanti: si completano se la fila riprende poco dopo e in mezzo non si vede il prato.
+        for (gap in 1..3) for ((dx, dy) in listOf(1 to 0, 0 to 1)) for (t in tiles) {
+            if (!out[t] || !out.at(t, dx * (gap + 1), dy * (gap + 1))) continue
+            val between = (1..gap).map { t + it * (dx + dy * SPAN) }
+            if (between.all { free[it] && !out[it] && lawn[it] < 0.6f }) for (b in between) out[b] = true
+        }
+        // Un muro isolato si accetta solo in mezzo al prato libero, dove non può essere il pezzo di qualcos'altro.
+        val clear = BooleanArray(n) { lawn[it] > 0.45f }
+        for (t in tiles) if (!out[t] && pillar[t] && tint[t] > 0.55f && (0 until 9).count { it != 4 && clear.at(t, it % 3 - 1, it / 3 - 1) } >= 7) out[t] = true
+        return tiles.filter { out[it] }
+    }
+
+    /**
+     * Prima casella della griglia lungo un asse. I pezzi riconosciuti bene ([pieces]: inizio, lato, somiglianza) devono starci dentro; tra le
+     * posizioni rimaste vince quella dove il terreno cambia colore a entrambi i bordi e, se non cambia, quella che centra la base.
+     */
+    fun border(acrossX: Boolean, other: Pair<Int, Int>, pieces: List<Triple<Int, Int, Float>>): Int {
+        fun tile(a: Int, b: Int) = if (acrossX) b * SPAN + a else a * SPAN + b
+        val change = FloatArray(SPAN + 1)
+        for (k in 1 until SPAN) {
+            val steps = (other.first until other.second).map { tile(k - 1, it) to tile(k, it) }.filter { (a, b) -> !taken[a] && !taken[b] && visible[a] && visible[b] && contrast[a] < 0.12f && contrast[b] < 0.12f }
+            if (steps.size >= 6) change[k] = steps.map { (a, b) -> apart(center[a], center[b]) }.sorted()[steps.size / 2]
+        }
+        val middle = (pieces.minOf { it.first } + pieces.maxOf { it.first + it.second } - GRID) / 2f
+        return (0..SPAN - GRID).maxBy { g ->
+            pieces.sumFloat { (at, size, score) -> if (at >= g && at + size <= g + GRID) (score - 0.5f) * 2 else 0f } +
+                change[g] + change[g + GRID] - 0.001f * abs(g - middle)
+        }
+    }
+}

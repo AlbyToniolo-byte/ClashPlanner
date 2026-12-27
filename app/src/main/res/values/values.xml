@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Clash Planner</string>
+    <string name="share_base">Leggi la base</string>
     <string name="tile_label">Importa villaggio</string>
     <string name="widget_summary">Riepilogo</string>
     <string name="widget_summary_description">Costruttori liberi, prossime scadenze, mossa successiva e guerra</string>

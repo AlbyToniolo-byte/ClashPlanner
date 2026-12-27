@@ -19,7 +19,7 @@ class RecognizeTest {
         val random = Random(id)
         val blocks = List(64) { random.nextInt(0x1000000) or (0xFF shl 24) }
         val image = Raster(side, side, IntArray(side * side) { blocks[it / side * 8 / side * 8 + it % side * 8 / side] })
-        Sprite(id, 1, 12) { image }
+        Sprite(id, 12, 12) { image }
     }
     private val pieces = listOf(
         Piece(TOWN_HALL, 20, 20), Piece(gold, 5, 5), Piece(gold, 30, 6), Piece(elixir, 12, 30), Piece(elixir, 33, 33), Piece(air, 14, 12), Piece(air, 27, 27),
@@ -75,6 +75,7 @@ class RecognizeTest {
             assertEquals(tile, read.tile, 0.05f)
             assertEquals(x, read.x, tile / 4)
             assertEquals(y, read.y, tile / 4)
+            assertEquals(12, read.layout.townHall)
             assertEquals(pieces.toSet(), read.layout.pieces.filter { it.id != WALL }.toSet())
             val found = read.layout.pieces.filter { it.id == WALL }.map { it.x to it.y }.toSet()
             val open = walls.filter { (x, y) -> data.at(pieces, x, y) == null }.toSet()

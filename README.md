@@ -53,13 +53,13 @@ Su schermi larghi, come i pieghevoli aperti, la navigazione passa di lato e il c
 Si apre da **Villaggio**, a schermo intero. Disegna una base del villaggio principale, dal municipio 2 al 19, con i pezzi che quel municipio può avere.
 
 - **Costruire**: scegli un pezzo nelle schede in basso (Difese, Trappole, Risorse, Edifici) e tocca la griglia. I muri si tirano con il dito. Sotto la griglia ci sono gli strumenti, a destra i comandi per i pezzi scelti: rotazione, mira di Volanò e Sputafuoco, specchio, copia, recinto di muri. Copia e incolla funziona anche tra basi diverse, con annulla e ripeti.
-- **Leggere uno screenshot**: condividi con l'app una schermata del villaggio, o sceglila dal menu, e la base viene ricostruita sul telefono, senza inviare l'immagine. I pezzi incerti hanno il bordo arancione; edifici in costruzione o coperti da eroi e fumetti possono mancare, quindi conviene raccogliere prima le risorse.
+- **Leggere uno screenshot**: subito dopo lo screenshot tocca Condividi e scegli «Leggi la base», oppure prendi l'immagine dal menu: la base viene ricostruita sul telefono, senza inviare l'immagine. I pezzi incerti hanno il bordo arancione; edifici in costruzione o coperti da eroi e fumetti possono mancare, quindi rende meglio uno screenshot dalla Modalità modifica del villaggio.
 - **Guardare**: dal pulsante delle viste, 3D o dall'alto, guide di simmetria, solo muri, solo trappole, vista di chi attacca, ricerca di un edificio, blocco della base. Come sfondo puoi scegliere uno degli scenari del gioco: la miniatura si scarica la prima volta che la apri.
 - **Analizzare**: raggi delle difese, mappa del danno contro terra o aria, portata di truppe e incantesimi, percorso indicativo di una truppa.
 - **Conservare**: più basi con salvataggio automatico, versioni da ripristinare, note e schizzi. «Invia la base» crea un testo che un altro utente dell'app può incollare.
 - **Ricalcare**: metti uno screenshot sotto la griglia e allinealo con due dita, quando la lettura automatica non riesce.
 
-La base non si può copiare nel gioco: solo Clash of Clans crea quei link. Il percorso considera una truppa sola e la strada in più che accetta per evitare un muro è una stima. La mappa del danno somma tutte le difese a portata e non conta eroi, castello del clan, Torre degli incantesimi e Torre degli spuntoni.
+La base non si può copiare nel gioco: il link contiene solo un codice, la disposizione sta sui server di Supercell e solo Clash of Clans può crearla. Il percorso considera una truppa sola e la strada in più che accetta per evitare un muro è una stima. La mappa del danno somma tutte le difese a portata e non conta eroi, castello del clan, Torre degli incantesimi e Torre degli spuntoni.
 
 ### Fuori dall'app
 

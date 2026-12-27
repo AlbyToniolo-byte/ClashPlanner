@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         village = store.load()
         if (DiaryStore(this).load() == null) DiaryStore.record(this) // primo avvio con il diario: fissa il punto di partenza
         if (savedInstanceState == null) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        runCatching { offerReading(this) } // Android limita quante volte si può aggiornare: non deve impedire l'avvio
         val names = Names(this)
         val data = GameData.load(this)
         val plans = PlanStore(this)

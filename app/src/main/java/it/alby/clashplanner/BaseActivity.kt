@@ -172,6 +172,7 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
     var reading by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(shared) {
         val uri = shared ?: return@LaunchedEffect
+        if (uri == Uri.EMPTY) { pickBase.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)); onShared(null); return@LaunchedEffect }
         reading = 0f
         runCatching {
             withContext(Dispatchers.Default) {
@@ -192,7 +193,7 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
         }.onFailure { if (it is CancellationException) throw it else say("Immagine non leggibile") }
         onShared(null)
     }
-    if (shared != null) AlertDialog(
+    if (shared != null && shared != Uri.EMPTY) AlertDialog(
         {}, { TextButton({ onShared(null) }) { Text("Annulla") } }, title = { Text("Leggo la base", style = MaterialTheme.typography.titleLarge) },
         text = { Column { LinearProgressIndicator({ reading }, Modifier.fillMaxWidth().padding(vertical = 8.dp)); Soft("Tutto sul telefono, lo screenshot non viene inviato.") } },
     )

@@ -15,6 +15,8 @@ class GameData(json: String) {
     val gear: Map<Int, Gear>
     /** Truppe da cui prendono il livello le super truppe e le squadre. */
     val bases: Map<Int, List<Int>>
+    /** Municipio richiesto da ogni livello delle mura: non occupano costruttori, quindi non stanno tra i miglioramenti. */
+    private val walls: Map<Int, Int>
 
     init {
         val root = JSONObject(json).getJSONObject("items")
@@ -31,6 +33,7 @@ class GameData(json: String) {
         bases = root.keys().asSequence().mapNotNull { id ->
             root.getJSONObject(id).optJSONArray("bases")?.let { a -> id.toInt() to List(a.length()) { a.getInt(it) } }
         }.toMap()
+        walls = root.getJSONObject("$WALL").getJSONObject("steps").let { steps -> steps.keys().asSequence().associate { it.toInt() to steps.getJSONObject(it).getInt("townHall") } }
         gear = root.keys().asSequence().filter { root.getJSONObject(it).getString("kind") == "equipment" }.associate { id ->
             val o = root.getJSONObject(id)
             val steps = o.getJSONObject("steps")
@@ -43,6 +46,13 @@ class GameData(json: String) {
     }
 
     operator fun get(id: Int) = items[id]
+
+    /** Livello massimo a quel municipio. */
+    fun level(id: Int, townHall: Int) = when (id) {
+        TOWN_HALL -> townHall
+        WALL -> walls.filterValues { it <= townHall }.keys.maxOrNull()
+        else -> items[id]?.steps?.filter { it.townHall <= townHall }?.maxOfOrNull { it.level }
+    } ?: 1
 
     companion object {
         fun load(context: Context) = GameData(context.assets.open("upgrades.json").bufferedReader().use { it.readText() })

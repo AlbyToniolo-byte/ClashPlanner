@@ -39,7 +39,7 @@ fun Intent.sharedPicture(): Uri? =
     else if (action != Intent.ACTION_SEND) null
     else IntentCompat.getParcelableExtra(this, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" }
 
-private fun Bitmap.raster() = Raster(width, height, IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) })
+fun Bitmap.raster() = Raster(width, height, IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) })
 
 /** Tutto si svolge sul telefono: l'immagine non viene inviata né conservata. */
 fun BaseData.recognize(context: Context, game: GameData, image: Bitmap, progress: (Float) -> Unit): Reading? {

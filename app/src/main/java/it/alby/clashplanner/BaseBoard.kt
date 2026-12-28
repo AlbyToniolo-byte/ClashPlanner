@@ -121,7 +121,7 @@ class Projection(private val iso: Boolean, size: Size, zoom: Float, pan: Offset)
 private val COLORS = mapOf("defense" to Color(0xFFC9564A), "resource" to Color(0xFFD9A62E), "other" to Color(0xFF5B8DC9), "trap" to Color(0xFF9A6BC7), "wall" to Color(0xFF8E8E8E))
 
 @Composable
-fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs: List<Leg>, modifier: Modifier, onNote: (Int, Int) -> Unit) {
+fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, walls: WallArt?, legs: List<Leg>, modifier: Modifier, onNote: (Int, Int) -> Unit) {
     val data = editor.data
     val layout = editor.layout
     val measurer = rememberTextMeasurer()
@@ -131,6 +131,8 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
     val heat = remember(layout, view.heat, view.air) { if (view.heat) data.heat(layout, view.air) else null }
     // Da dietro in avanti, così le figure davanti coprono quelle dietro. Non cambia con zoom e spostamento.
     val sorted = remember(layout) { layout.pieces.sortedBy { it.x + it.y + data[it.id].size } }
+    val joined = remember(layout) { joins(layout.pieces) }
+    val lifted = remember(editor.carry) { joins(editor.carry.orEmpty()) }
     // Fuori dalla miniatura dello scenario resta il suo colore medio, non una striscia bianca.
     val around = remember(view.scenery) { view.scenery?.let { Color(android.graphics.Bitmap.createScaledBitmap(it.asAndroidBitmap(), 1, 1, true).getPixel(0, 0)) } }
     var box by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
@@ -285,7 +287,9 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
             if (view.look == Filter.SCOUT && hidden) continue
             val outline = piece.id != WALL && (view.look == Filter.WALLS || view.look == Filter.TRAPS && !hidden)
             val dim = view.found != null && piece.id != view.found || view.picture != null && view.aligning || view.fitting
-            building(p, data, piece, pictures[piece.id], flag, outline, if (dim) 0.25f else 1f, scheme)
+            val alpha = if (dim) 0.25f else 1f
+            if (piece.id == WALL && view.iso && walls != null) walls.draw(this, p.at(piece.x + 0.5f, piece.y + 0.5f), p.unit, joined[piece] ?: 0, alpha)
+            else building(p, data, piece, pictures[piece.id], flag, outline, alpha, scheme)
             if (probing && target != null && data.distance(piece, view.dummy.x, view.dummy.y) <= target.range) drawPath(tile(p, piece.x, piece.y, data[piece.id].size), Color(0xFF3FBF5A), style = Stroke(2.dp.toPx()))
         }
         for (piece in layout.pieces) if (piece in view.doubtful) drawPath(tile(p, piece.x, piece.y, data[piece.id].size), Color(0xFFFF8A00), style = Stroke(3.dp.toPx()))
@@ -294,10 +298,11 @@ fun Board(editor: Editor, view: BoardView, pictures: Map<Int, ImageBitmap>, legs
         val shown = if (view.ranges) layout.pieces.filter { data[it.id].group == "defense" && (view.look != Filter.SCOUT || !data.hidden(it.id)) } else editor.selected.take(12)
         for (piece in shown + editor.carry.orEmpty().take(12)) range(p, data, piece, layout.townHall, if (view.ranges) 0.05f else 0.12f)
         for (piece in editor.selected) drawPath(tile(p, piece.x, piece.y, data[piece.id].size), scheme.primary, style = Stroke(2.5.dp.toPx()))
-        editor.carry?.let { held ->
+        editor.carry?.let { carried ->
             val color = if (editor.carryFits) Color(0xFF3FBF5A) else scheme.error
-            for (piece in held.sortedBy { it.x + it.y }) {
-                building(p, data, piece, pictures[piece.id], flag, false, 0.8f, scheme)
+            for (piece in carried.sortedBy { it.x + it.y }) {
+                if (piece.id == WALL && view.iso && walls != null) walls.draw(this, p.at(piece.x + 0.5f, piece.y + 0.5f), p.unit, lifted[piece] ?: 0, 0.8f)
+                else building(p, data, piece, pictures[piece.id], flag, false, 0.8f, scheme)
                 drawPath(tile(p, piece.x, piece.y, data[piece.id].size), color.copy(alpha = 0.35f))
                 drawPath(tile(p, piece.x, piece.y, data[piece.id].size), color, style = Stroke(2.dp.toPx()))
             }

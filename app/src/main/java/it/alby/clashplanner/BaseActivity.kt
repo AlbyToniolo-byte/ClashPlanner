@@ -154,6 +154,9 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
             data.pieces.keys.mapNotNull { id -> Pictures.of(context, id, game.level(id, layout.townHall))?.let { id to it.asImageBitmap() } }.toMap()
         }
     }
+    val walls by produceState<WallArt?>(null, layout.townHall) {
+        value = withContext(Dispatchers.Default) { game.level(WALL, layout.townHall).let { level -> Pictures.of(context, WALL, level)?.let { WallArt(it, level) } } }
+    }
     val legs by produceState(emptyList<Leg>(), layout, view.probe, view.walker, view.dummy) {
         if (view.probe != Probe.PATH) { value = emptyList(); return@produceState }
         delay(80) // mentre si trascina il punto di partenza si calcola solo quando rallenta
@@ -226,7 +229,7 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
         // Gli strumenti sotto la griglia, i comandi per i pezzi scelti di lato, sopra la griglia, solo quando servono.
         val stage = @Composable { modifier: Modifier ->
             Box(modifier) {
-                Board(editor, view, pictures, legs, Modifier.fillMaxSize()) { x, y -> note = x to y }
+                Board(editor, view, pictures, walls, legs, Modifier.fillMaxSize()) { x, y -> note = x to y }
                 Actions(editor, clipboard, { clipboard = it; say("Copiati ${pieces(it.size)}") }, onPaste, Modifier.align(Alignment.CenterEnd).padding(8.dp))
             }
         }
@@ -303,9 +306,6 @@ fun BaseScreen(bases: Bases, data: BaseData, names: Names, game: GameData, scene
 
 /** «1 pezzo», «3 pezzi». */
 fun pieces(n: Int) = if (n == 1) "1 pezzo" else "$n pezzi"
-
-/** L'aspetto di un edificio dipende dal livello: qui il massimo del municipio. */
-private fun GameData.level(id: Int, townHall: Int) = if (id == TOWN_HALL) townHall else this[id]?.steps?.filter { it.townHall <= townHall }?.maxOfOrNull { it.level } ?: 1
 
 private val GROUP_ORDER = listOf("wall", "defense", "trap", "other", "resource")
 private fun palette(data: BaseData, layout: Layout) = data.pieces.entries.filter { (id, b) -> b.counts[layout.townHall - 1] > 0 && (data.total(layout, id) > 0) }

@@ -44,6 +44,8 @@ Le icone in `app/src/main/res/drawable` (esclusi `ic_bg`, `ic_fg`, `ic_mono`, `i
 
 Le immagini in `app/src/main/assets/icons` sono di Supercell, copiate senza modifiche da [ClashKingAssets](https://github.com/ClashKingInc/ClashKingAssets), che ringraziamo; lo stemma delle Leggende viene dall'API ufficiale, un equipaggiamento recente da [Clash Armies](https://github.com/NinjaInShade/clash-armies). Anche le miniature degli scenari, che l'editor scarica da ClashKingAssets solo quando servono, sono di Supercell. Sono usate secondo la [Fan Content Policy](https://supercell.com/en/fan-content-policy/) e non rientrano nella licenza del codice.
 
+Le immagini in `app/src/main/assets/poses` servono solo a riconoscere una base da uno screenshot e non compaiono nell'app. Sono sempre di Supercell: da `1000097-3` a `1000097-10` sono le difese di stagione di ClashKingAssets, copiate senza modifiche; le altre sono ritagli di schermate del gioco, senza nomi di giocatori o clan.
+
 This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy.
 
 Il carattere dei nomi, `app/src/main/res/font/alegreya.ttf`, è [Alegreya](https://github.com/google/fonts/tree/main/ofl/alegreya) di Juan Pablo del Peral (Huerta Tipográfica), licenza [SIL Open Font License 1.1](https://openfontlicense.org). Il testo completo è in `licenses/OFL-Alegreya.txt`.

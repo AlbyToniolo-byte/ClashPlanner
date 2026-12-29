@@ -32,7 +32,7 @@ class RecognizeTest {
     private fun rgb(r: Int, g: Int, b: Int) = 0xFF shl 24 or (r shl 16) or (g shl 8) or b
 
     /** Vertice in alto della griglia in ([x0], [y0]), caselle larghe [tile] pixel. */
-    private fun shot(tile: Float, x0: Float, y0: Float, w: Int, h: Int, extra: Map<Piece, Sprite> = emptyMap()): Raster {
+    private fun shot(tile: Float, x0: Float, y0: Float, w: Int, h: Int, extra: Map<Piece, Sprite> = emptyMap(), brick: Set<Pair<Int, Int>> = emptySet(), drop: Float = 0f): Raster {
         val noise = Random(1)
         val out = IntArray(w * h) { i ->
             val a = (i % w - x0) / tile * 2
@@ -46,6 +46,7 @@ class RecognizeTest {
             val n = noise.nextInt(8)
             when {
                 x !in 0 until GRID || y !in 0 until GRID -> rgb(70 + n, 60 + n, 90 + n)
+                x to y in brick -> rgb(210 + n, 40 + n, 40 + n)
                 // Muro: cresta chiara e fianchi scuri lungo la fila, con un pilastro al centro.
                 x to y in walls -> {
                     val across = if ((x + 1 to y) in walls || (x - 1 to y) in walls) fy else fx
@@ -61,7 +62,7 @@ class RecognizeTest {
             val side = image.width * tile / 56.3f
             val (dx, dy) = ANCHORS.getValue(p.id)
             val left = x0 + (p.x - p.y + dx) * tile / 2 - side / 2
-            val top = y0 + (p.x + p.y + 2 * s + dy) * tile * 0.375f - side
+            val top = y0 + (p.x + p.y + 2 * s + dy + if (p.id == air) drop else 0f) * tile * 0.375f - side
             for (v in 0 until side.toInt()) for (u in 0 until side.toInt()) {
                 val px = (left + u).toInt()
                 val py = (top + v).toInt()
@@ -105,6 +106,23 @@ class RecognizeTest {
         })
         val read = data.recognize(shot(24f, 640f, 90f, 1500, 1200, mapOf(mortar to Sprite(mortar.id, 12, 12) { turned })), sprites)!!
         assertEquals((pieces + mortar).toSet(), read.layout.pieces.filter { it.id != WALL }.toSet())
+    }
+
+    /** L'ancora è misurata su un livello solo: la figura di un altro livello può cadere più in basso. */
+    @Test fun findsAPictureAwayFromItsAnchor() {
+        val read = data.recognize(shot(24f, 640f, 90f, 1500, 1200, drop = 0.85f), sprites)!!
+        assertEquals(pieces.filter { it.id == air }.toSet(), read.layout.pieces.filter { it.id == air }.toSet())
+        assertTrue("incerti ${read.doubtful}", read.doubtful.none { it.id == air })
+    }
+
+    /** Pochi muri di un altro livello, disposti a zigzag: non formano tratti ripetuti, ma hanno i colori della loro figura. */
+    @Test fun findsAZigzagOfAnotherWallLevel() {
+        val zigzag = (0..5).flatMap { listOf(37 + it to 26 + it, 38 + it to 26 + it) }.toSet()
+        val brick = Sprite(WALL, 12, 12) { Raster(60, 60, IntArray(3600) { rgb(214, 44, 44) }) }
+        val read = data.recognize(shot(24f, 640f, 90f, 1500, 1200, brick = zigzag), sprites + brick)!!
+        val found = read.layout.pieces.filter { it.id == WALL }.map { it.x to it.y }.toSet()
+        assertEquals(zigzag, found intersect zigzag)
+        assertEquals(pieces.toSet(), read.layout.pieces.filter { it.id != WALL }.toSet())
     }
 
     @Test fun everyPoseHasItsPicture() = assertEquals(POSES.keys, File("src/main/assets/poses").list()!!.toSet())
